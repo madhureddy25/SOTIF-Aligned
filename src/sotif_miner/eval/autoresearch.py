@@ -34,12 +34,18 @@ def _exp_for_clip(args: tuple[str, str, dict]) -> tuple[str, list[dict]]:
     return clip_id, [experimental_step(fr, prev, log) for _, fr, prev in iter_steps(log, cfg)]
 
 
+def perception_dir(p: Path) -> Path:
+    """Accept a run folder (as `diagnose --perception` does) or its perception/ subfolder."""
+    return p / "perception" if (p / "perception").is_dir() else p
+
+
 def add_experimental_features(recs: list[dict], perception: Path, cfg: dict, workers: int = 0) -> int:
     """Merge the current experimental cues into each record's stored features (in place). Returns #clips."""
     from ..mining.experimental import EXP_FEATURES
 
     if not EXP_FEATURES:
         return 0
+    perception = perception_dir(perception)
     jobs = [(r["clip_id"], str(perception / f"{r['clip_id']}.json.gz"), cfg) for r in recs]
     missing = [j[1] for j in jobs if not Path(j[1]).exists()]
     if missing:
@@ -260,6 +266,7 @@ def build_cue_cache(recs: list[dict], perception: Path, cfg: dict, state: Path, 
         if names_c == names and set(arrays) >= {r["clip_id"] for r in recs}:
             log(f"cue cache: {cache.name} ({len(arrays)} clips)")
             return names, arrays
+    perception = perception_dir(perception)
     jobs = [(r["clip_id"], str(perception / f"{r['clip_id']}.json.gz"), cfg, names) for r in recs]
     missing = [j[1] for j in jobs if not Path(j[1]).exists()]
     if missing:

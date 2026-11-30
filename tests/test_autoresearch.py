@@ -114,7 +114,7 @@ def test_sweep_end_to_end(tmp_path):
         frames = [FrameRecord(frame=i, t=i / 10, detections=[]) for i in range(400)]
         save_log(PerceptionLog(f.stem, 10.0, 640, 360, frames), run / "perception" / f"{f.stem}.json.gz")
     state = tmp_path / "state"
-    r = sweep(run, run / "perception", root, load_config(None), state, ["z.ego_stopped", "z.any_closing"],
+    r = sweep(run, run, root, load_config(None), state, ["z.ego_stopped", "z.any_closing"],   # run folder, as documented
               seeds=(0, 1), workers=1, log=lambda *a: None)
     assert [x["cue"] for x in r["rounds"]] == ["z.any_closing", "z.ego_stopped"]   # catalog order
     assert len((state / "results.tsv").read_text().splitlines()) == 4   # header + baseline + 2 rounds
