@@ -92,3 +92,36 @@ def test_experimental_names_are_isolated():
 
     assert all(n in LEARNED_ONLY for n in FEATURES if n.startswith("z."))
     assert not any(n.startswith("z.") for n in LEGACY_NAMES)
+
+
+def test_sweep_end_to_end(tmp_path):
+    """Baseline + one round per catalog cue, every round logged, survivors written to KEPT (in a copy)."""
+    import shutil
+    import sys
+    from pathlib import Path
+
+    from sotif_miner.config import load_config
+    from sotif_miner.eval.autoresearch import sweep, write_kept
+    from sotif_miner.mining import experimental
+    from sotif_miner.mining.runner import PerceptionLog, save_log
+    from sotif_miner.schemas import FrameRecord
+
+    sys.path.insert(0, str(Path(__file__).parent))
+    import test_learned as tl
+
+    root, run = tl._fake_nexar(tmp_path, tl._recs(6, 6))
+    for f in (run / "clips").glob("*.json"):           # 80 steps x 5 frames at 10 fps, like the stored features
+        frames = [FrameRecord(frame=i, t=i / 10, detections=[]) for i in range(400)]
+        save_log(PerceptionLog(f.stem, 10.0, 640, 360, frames), run / "perception" / f"{f.stem}.json.gz")
+    state = tmp_path / "state"
+    r = sweep(run, run / "perception", root, load_config(None), state, ["z.ego_stopped", "z.any_closing"],
+              seeds=(0, 1), workers=1, log=lambda *a: None)
+    assert [x["cue"] for x in r["rounds"]] == ["z.any_closing", "z.ego_stopped"]   # catalog order
+    assert len((state / "results.tsv").read_text().splitlines()) == 4   # header + baseline + 2 rounds
+    assert set(r["kept"]) <= {"z.ego_stopped", "z.any_closing"} and (state / "sweep_result.json").exists()
+    cached = list(state.glob("cue_cache_*.pkl"))
+    assert len(cached) == 1                                               # one pass, cached for the next sweep
+    copy = tmp_path / "experimental.py"
+    shutil.copy(experimental.__file__, copy)
+    write_kept(["z.ego_stopped"], copy)
+    assert "KEPT: list[str] = ['z.ego_stopped']" in copy.read_text()

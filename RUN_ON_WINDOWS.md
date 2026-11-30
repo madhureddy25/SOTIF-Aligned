@@ -299,6 +299,20 @@ mkdir autoresearch\state
 sotif-miner autoresearch-eval --run D:/work/sotif-miner/runs/nexar_v6 --perception D:/work/sotif-miner/runs/nexar_v4 --root D:/data/nexar --heldout D:/work/sotif-miner/runs/nexar_heldout --desc baseline
 ```
 
+### autoresearch without Claude Code: the catalog sweep (PowerShell only)
+The same loop and referee, with the ideas taken from a catalog of 13 physically motivated cues
+(`src/sotif_miner/mining/cue_catalog.py`: curve-following corridor, adjacent-lane closing, headway, stopped ego,
+lead braking, cut-in lead switch, VRU closing, ...). Round 0 scores the recommended model; each round adds one cue and
+keeps it only on a KEEP verdict. All cues are computed once and cached (first run ~10-20 min), then each round only
+retrains (~5-10 min). Survivors are written into `experimental.py` (`KEPT`). Run from the repo folder:
+```
+cd D:\work\SOTIF-Aligned
+sotif-miner autoresearch-sweep --run D:/work/sotif-miner/runs/nexar_v6 --perception D:/work/sotif-miner/runs/nexar_v4 --root D:/data/nexar --heldout D:/work/sotif-miner/runs/nexar_heldout
+git add src/sotif_miner/mining/experimental.py
+git commit -m "autoresearch sweep: kept cues"
+```
+Every round is in `autoresearch\state\results.tsv`; the summary in `autoresearch\state\sweep_result.json`.
+
 ### autoresearch: final held-out check (once, by the human, after the loop)
 Re-feature with the kept cues, retrain the recommended model, and score the untouched held-out clips once:
 ```

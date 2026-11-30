@@ -170,6 +170,17 @@ This is the part that makes the results credible — we did not paper over anyth
     from 71 % (100/141) to 97 % (832/856): with more events, more of them recur — Area 2 here means
     "recurs in this corpus", not "known to the standard".
 
+14. **Can a local VLM verify false alarms instead of a human? Not up to 8B.** A fully automatic three-arm audit
+    (`audit-false-alarms`) cut real video clips of the 136 windows the model fires on 100 held-out normal clips,
+    50 random unflagged normal windows and 50 windows around the *labelled* event of near-miss clips, and asked a
+    blind VLM judge (10 frames, no telemetry) what happened. The judge is only trusted if it recognises the
+    labelled near-misses. It did not: qwen3-vl **4B recognised 12 %** [6, 24] and **8B 8 %** [3, 19] of the real
+    near-misses, while calling 0 % of ordinary driving a close call. Both are blind to near-misses, not noisy, so
+    the audit withheld any label-noise estimate - without that gate it would have reported "7 % (4B) / 0 % (8B) of
+    false alarms are real close calls", which would have been wrong. The judges' cause tags for the false alarms
+    (stopped traffic, adjacent lane, parked vehicles, lead braking) are unvalidated and only seed the cue catalog.
+    Whether Nexar's normal clips hide close calls needs a stronger, video-native judge or human review.
+
 Each fix is a separate commit with the evidence in its message.
 
 ---

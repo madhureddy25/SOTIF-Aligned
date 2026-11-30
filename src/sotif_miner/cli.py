@@ -762,6 +762,42 @@ def autoresearch_eval(
     typer.echo(f"VERDICT: {verdict} ({reason})")
 
 
+@app.command("autoresearch-sweep")
+def autoresearch_sweep(
+        run: Path = typer.Option(..., help="Training run with stored features (e.g. runs\\nexar_v6)"),
+        perception: Path = typer.Option(..., help="Run holding perception/*.json.gz (e.g. runs\\nexar_v4)"),
+        root: Path = typer.Option(..., help="Nexar dataset root"),
+        heldout: Path = typer.Option(Path("runs/nexar_heldout"), help="Held-out run: refused if any clip leaks in"),
+        state: Path = typer.Option(Path("autoresearch/state"), help="Git-ignored loop state"),
+        only: str = typer.Option("", help="Comma list of catalog cues to try (default: all)"),
+        config: Path | None = typer.Option(None, help="Override YAML"),
+        seeds: int = typer.Option(3, help="Fold/seed draws (noise estimate)"),
+        workers: int = typer.Option(0, help="Processes for computing cues (0 = all cores)"),
+        write: bool = typer.Option(True, help="Write the kept cues into mining/experimental.py (KEPT)"),
+        tests: bool = typer.Option(True, help="Run the fast guard tests first")):
+    """The Karpathy loop without an LLM agent: try each catalog cue, keep it only if the referee says KEEP."""
+    from .eval.autoresearch import run_tests, sweep, write_kept
+
+    repo = Path(__file__).resolve().parents[2]
+    if tests:
+        ok, tail = run_tests(repo)
+        if not ok:
+            typer.echo(f"guard tests failed: {tail}")
+            raise typer.Exit(1)
+    r = sweep(run, perception, root, load_config(config), state, [x.strip() for x in only.split(",") if x.strip()],
+              tuple(range(seeds)), workers=workers, heldout=heldout, repo=repo, log=typer.echo)
+    b0, b = r["baseline"], r["best"]
+    typer.echo(f"\n{'cue':24s} {'verdict':8s} {'AUC':>7s} {'+-':>6s} {'fw/min':>7s} {'within':>7s}")
+    for x in r["rounds"]:
+        typer.echo(f"{x['cue']:24s} {x['verdict']:8s} {x['auc_mean']:7.4f} {x['auc_std']:6.4f} "
+                   f"{x['fw_per_min']:7.2f} {x['within_clip_auc']:7.3f}")
+    typer.echo(f"\nbaseline: AUC {b0['auc_mean']:.4f}, {b0['fw_per_min']:.2f} false windows/min, within {b0['within_clip_auc']:.3f}")
+    typer.echo(f"best:     AUC {b['auc_mean']:.4f}, {b['fw_per_min']:.2f} false windows/min, within {b['within_clip_auc']:.3f}")
+    typer.echo(f"kept cues: {r['kept'] or 'none'}")
+    if write:
+        typer.echo(f"written to {write_kept(r['kept'])} - commit it, then run the one-time held-out check")
+
+
 @app.command("audit-false-alarms")
 def audit_false_alarms(run: Path = typer.Option(..., help="Rescored held-out run (clips/*.json + source videos)"),
                        config: Path | None = typer.Option(None, help="Override YAML (vlm backend/model)"),

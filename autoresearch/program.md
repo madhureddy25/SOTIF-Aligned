@@ -18,7 +18,7 @@ sotif-miner autoresearch-eval --run D:/work/sotif-miner/runs/nexar_v6 --percepti
 Then read the last ~15 lines of `autoresearch/state/run.log`; the final line is `VERDICT: KEEP|DISCARD|CRASH (reason)`.
 
 ## What you may change
-- **Only** `src/sotif_miner/mining/experimental.py`: `EXP_FEATURES` and `extra_features(...)`. Read its docstring.
+- **Only** `src/sotif_miner/mining/experimental.py`: `CUSTOM` and `custom_features(...)` (or `KEPT`, the catalog cues in use). Read its docstring.
 - Everything else is fixed: the harness, tests, metrics, thresholds, seeds, data, configs, other source files.
 - Cues must be causal-agnostic (offline mining may use the step's own frames and the ~2 s before it, as given),
   deterministic, fast, and use no I/O. Names start with `z.`.

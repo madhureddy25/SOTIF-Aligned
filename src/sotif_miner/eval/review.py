@@ -401,7 +401,7 @@ def audit_decision(rater: dict, min_sensitivity: float = 0.7, lane_share: float 
            "top_causes": sorted(((c, k) for c, k in causes.items() if k), key=lambda x: -x[1])[:5]}
     if not reliable:
         out["decision"] = ("judge NOT reliable on labelled near-misses: verdicts on false alarms are not usable "
-                           "(retry with a larger model, e.g. --config configs\\vlm8b.yaml)")
+                           "(a larger or video-native judge, or human review, is needed)")
     else:
         out["decision"] = ("build lane-relative cues (corridor fix first)" if lane >= lane_share else
                            f"skip lane cues: adjacent lane drives {lane:.0%} of non-conflicts (< {lane_share:.0%})")

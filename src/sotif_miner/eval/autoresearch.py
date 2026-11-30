@@ -66,6 +66,18 @@ def add_experimental_features(recs: list[dict], perception: Path, cfg: dict, wor
     return n
 
 
+def load_training_recs(run: Path, heldout: Path | None) -> list[dict]:
+    """Mined training clips with features and labels; refuses the run if any held-out clip is in it."""
+    recs = [json.loads(f.read_text()) for f in sorted((run / "clips").glob("*.json"))]
+    recs = [r for r in recs if r.get("features") and "positive" in r]
+    if heldout is not None and (heldout / "clips").exists():
+        locked = {f.stem for f in (heldout / "clips").glob("*.json")}
+        leak = locked & {r["clip_id"] for r in recs}
+        if leak:
+            raise RuntimeError(f"{len(leak)} held-out clips found in the training run (e.g. {sorted(leak)[0]})")
+    return recs
+
+
 def step_auc(recs: list[dict], oof: dict) -> float:
     from ..eval.nexar_eval import _auc
     from ..mining.learned import step_labels
@@ -130,21 +142,24 @@ def evaluate(run: Path, perception: Path, root: Path, cfg: dict, seeds: tuple[in
              folds: int = 5, workers: int = 0, heldout: Path | None = None, log=print) -> dict:
     from ..datasets.nexar import load_nexar
     from ..mining.experimental import EXP_FEATURES
-    from ..mining.learned import cross_validate, select_names
+    from ..mining.learned import select_names
 
     t0 = time.time()
-    recs = [json.loads(f.read_text()) for f in sorted((run / "clips").glob("*.json"))]
-    recs = [r for r in recs if r.get("features") and "positive" in r]
-    if heldout is not None and (heldout / "clips").exists():
-        locked = {f.stem for f in (heldout / "clips").glob("*.json")}
-        leak = locked & {r["clip_id"] for r in recs}
-        if leak:
-            raise RuntimeError(f"{len(leak)} held-out clips found in the training run (e.g. {sorted(leak)[0]})")
+    recs = load_training_recs(run, heldout)
     n_exp = add_experimental_features(recs, perception, cfg, workers)
     log(f"{len(recs)} clips; experimental cues {sorted(EXP_FEATURES) or 'none'} on {n_exp} clips "
         f"({time.time() - t0:.0f} s)")
-    names = select_names("markers")
     clips = {c.clip_id: c for c in load_nexar(root, "train")}
+    r = score_names(recs, cfg, clips, select_names("markers"), seeds, folds, log)
+    return {**r, "experimental": sorted(EXP_FEATURES), "seconds": round(time.time() - t0, 1)}
+
+
+def score_names(recs: list[dict], cfg: dict, clips: dict, names: list[str], seeds: tuple[int, ...] = (0, 1, 2),
+                folds: int = 5, log=print) -> dict:
+    """Train/score the learned Stage 1 on `names` with CV over several fold/seed draws (the referee's measurement)."""
+    from ..mining.learned import cross_validate
+
+    t0 = time.time()
     aucs, oof0 = [], None
     for s in seeds:
         oof = cross_validate(recs, cfg, False, folds, seed=s, names=names)
@@ -154,7 +169,7 @@ def evaluate(run: Path, perception: Path, root: Path, cfg: dict, seeds: tuple[in
     op = operating_point(recs, oof0, cfg, clips)
     return {"auc_mean": float(np.mean(aucs)), "auc_std": float(np.std(aucs, ddof=1)) if len(aucs) > 1 else 0.0,
             "aucs": aucs, **op, "within_clip_auc": within_clip_auc(recs, oof0), "n_features": len(names),
-            "experimental": sorted(EXP_FEATURES), "n_clips": len(recs), "seconds": round(time.time() - t0, 1)}
+            "n_clips": len(recs), "seconds": round(time.time() - t0, 1)}
 
 
 def decide(best: dict | None, new: dict, min_gain: float = 0.002, fw_slack: float = 0.15,
@@ -205,3 +220,132 @@ def record(state: Path, commit: str, result: dict | None, verdict: str, reason: 
         fh.write("\t".join(row) + "\n")
     if verdict == "KEEP" and result is not None:
         (state / "best.json").write_text(json.dumps({**result, "commit": commit, "description": desc}, indent=2))
+
+
+# ----------------------------------------------------------------------------------------------- catalog sweep
+
+def _catalog_for_clip(args: tuple[str, str, dict, list[str]]) -> tuple[str, np.ndarray]:
+    """Worker: every catalog cue for every step of one clip -> array (steps x cues)."""
+    from ..mining.cue_catalog import CUES
+    from ..mining.runner import load_log
+    from ..mining.scorer import iter_steps
+
+    clip_id, path, cfg, names = args
+    log = load_log(path)
+    rows = [[float(CUES[n].fn(fr, prev, log.fps, log.width, log.height)) for n in names]
+            for _, fr, prev in iter_steps(log, cfg)]
+    return clip_id, np.asarray(rows, dtype=np.float32).reshape(len(rows), len(names))
+
+
+def catalog_version() -> str:
+    import hashlib
+
+    from ..mining import cue_catalog, signals
+
+    src = Path(cue_catalog.__file__).read_bytes() + Path(signals.__file__).read_bytes()
+    return hashlib.sha1(src).hexdigest()[:12]
+
+
+def build_cue_cache(recs: list[dict], perception: Path, cfg: dict, state: Path, workers: int = 0,
+                    log=print) -> tuple[list[str], dict[str, np.ndarray]]:
+    """Compute all catalog cues once (one pass over the perception logs) and cache them under <state>."""
+    import pickle
+
+    from ..mining.cue_catalog import CUES
+
+    names = list(CUES)
+    cache = state / f"cue_cache_{catalog_version()}.pkl"
+    if cache.exists():
+        names_c, arrays = pickle.loads(cache.read_bytes())
+        if names_c == names and set(arrays) >= {r["clip_id"] for r in recs}:
+            log(f"cue cache: {cache.name} ({len(arrays)} clips)")
+            return names, arrays
+    jobs = [(r["clip_id"], str(perception / f"{r['clip_id']}.json.gz"), cfg, names) for r in recs]
+    missing = [j[1] for j in jobs if not Path(j[1]).exists()]
+    if missing:
+        raise FileNotFoundError(f"{len(missing)} perception caches missing, e.g. {missing[0]}")
+    t0, arrays = time.time(), {}
+    if workers == 1:
+        it = map(_catalog_for_clip, jobs)
+    else:
+        import multiprocessing as mp
+
+        pool = mp.get_context("spawn").Pool(workers or None)
+        it = pool.imap_unordered(_catalog_for_clip, jobs, chunksize=4)
+    for n, (cid, arr) in enumerate(it, 1):
+        arrays[cid] = arr
+        if n % 100 == 0 or n == len(jobs):
+            log(f"  cues computed for {n}/{len(jobs)} clips ({time.time() - t0:.0f} s)")
+    if workers != 1:
+        pool.close()
+        pool.join()
+    state.mkdir(parents=True, exist_ok=True)
+    cache.write_bytes(pickle.dumps((names, arrays)))
+    return names, arrays
+
+
+def merge_cues(recs: list[dict], names: list[str], arrays: dict[str, np.ndarray]) -> None:
+    for r in recs:
+        arr = arrays[r["clip_id"]]
+        if len(arr) != len(r["features"]):
+            raise ValueError(f"{r['clip_id']}: {len(arr)} cue steps vs {len(r['features'])} stored steps")
+        for f, row in zip(r["features"], arr, strict=True):
+            f.update({n: float(v) for n, v in zip(names, row, strict=True)})
+
+
+def write_kept(kept: list[str], path: Path | None = None) -> Path:
+    """Set `KEPT = [...]` in mining/experimental.py (the survivors of the sweep)."""
+    import re
+
+    from ..mining import experimental
+
+    path = path or Path(experimental.__file__)
+    src = path.read_text(encoding="utf-8")
+    new, n = re.subn(r"^KEPT: list\[str\] = .*$", f"KEPT: list[str] = {kept!r}", src, count=1, flags=re.M)
+    if n != 1:
+        raise ValueError(f"no `KEPT: list[str] = ...` line in {path}")
+    path.write_text(new, encoding="utf-8")
+    return path
+
+
+def sweep(run: Path, perception: Path, root: Path, cfg: dict, state: Path, only: list[str] | None = None,
+          seeds: tuple[int, ...] = (0, 1, 2), folds: int = 5, workers: int = 0, heldout: Path | None = None,
+          repo: Path | None = None, log=print) -> dict:
+    """The PowerShell Karpathy loop: greedy forward selection over the cue catalog with the fixed referee.
+
+    Baseline = the recommended model's inputs (drop-markers set, no experimental cues). Each round adds ONE catalog
+    cue to the kept set, scores it, and keeps it only on a KEEP verdict (same rules as autoresearch-eval). Every
+    round is logged to <state>/results.tsv."""
+    from ..datasets.nexar import load_nexar
+    from ..mining.cue_catalog import CUES
+    from ..mining.learned import select_names
+    from ..mining.scorer import FEATURES, LEARNED_ONLY
+
+    recs = load_training_recs(run, heldout)
+    names, arrays = build_cue_cache(recs, perception, cfg, state, workers, log)
+    merge_cues(recs, names, arrays)
+    FEATURES.update({n: CUES[n].spec for n in names})  # z-score floors/directions for the catalog cues
+    LEARNED_ONLY.update(names)                          # never part of the hand-weighted rule score
+    clips = {c.clip_id: c for c in load_nexar(root, "train")}
+    base = [n for n in select_names("markers") if not n.startswith("z.")]
+    commit = git_commit(repo) if repo else "nogit"
+    candidates = [n for n in names if not only or n in only]
+
+    log("round 0: baseline (recommended model, no experimental cues)")
+    best = baseline = score_names(recs, cfg, clips, base, seeds, folds, log)
+    record(state, commit, best, "KEEP", "sweep baseline", "sweep baseline")
+    kept, rounds = [], []
+    for i, cue in enumerate(candidates, 1):
+        log(f"round {i}/{len(candidates)}: + {cue}  (kept so far: {kept or 'none'})")
+        r = score_names(recs, cfg, clips, base + kept + [cue], seeds, folds, log)
+        verdict, reason = decide(best, r)
+        record(state, commit, r, verdict, reason, f"sweep: add {cue}")
+        rounds.append({"cue": cue, "verdict": verdict, "reason": reason, "auc_mean": r["auc_mean"],
+                       "auc_std": r["auc_std"], "fw_per_min": r["fw_per_min"], "within_clip_auc": r["within_clip_auc"]})
+        log(f"  -> {verdict}: {reason}")
+        if verdict == "KEEP":
+            kept.append(cue)
+            best = r
+    out = {"kept": kept, "baseline": baseline, "best": best, "rounds": rounds, "catalog_version": catalog_version()}
+    (state / "sweep_result.json").write_text(json.dumps(out, indent=2, default=float))
+    return out
