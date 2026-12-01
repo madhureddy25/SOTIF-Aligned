@@ -313,6 +313,20 @@ git commit -m "autoresearch sweep: kept cues"
 ```
 Every round is in `autoresearch\state\results.tsv`; the summary in `autoresearch\state\sweep_result.json`.
 
+### Stage 1 on the GPU with XGBoost
+`--gbm xgboost` swaps the Stage-1 booster for XGBoost with the same capacity (300 trees, rate 0.05, 31 leaves),
+trained on the GPU (`--device cuda`, the default; it falls back to the CPU with a warning if CUDA is unusable).
+A different booster is a different model: re-run the sweep with it (its own loop state, `autoresearch\state_xgboost`)
+and use the XGBoost model in the held-out check - never mix cues chosen under one booster with the other.
+```
+pip install -e ".[xgboost]"
+python -c "import xgboost; print(xgboost.__version__, xgboost.build_info().get('USE_CUDA'))"
+sotif-miner autoresearch-sweep --run D:/work/sotif-miner/runs/nexar_v6 --perception D:/work/sotif-miner/runs/nexar_v4 --root D:/data/nexar --heldout D:/work/sotif-miner/runs/nexar_heldout --gbm xgboost
+```
+Its round 0 is the XGBoost baseline; compare it with the scikit-learn baseline (AUC 0.9168) before switching models.
+`refeature` now uses all CPU cores (`--workers`), and z-scores are vectorised and built once per clip in
+cross-validation (identical numbers, tested).
+
 ### autoresearch: final held-out check (once, by the human, after the loop)
 Re-feature with the kept cues, retrain the recommended model, and score the untouched held-out clips once:
 ```
@@ -323,6 +337,7 @@ sotif-miner rescore --run runs\nexar_heldout_v7 --model runs\nexar_v7\stage1_mod
 sotif-miner nexar-eval --run runs\nexar_heldout_v7 --root D:\data\nexar --split train --bootstrap 2000 --metrics-kind held_out --out-metrics runs\heldout_v7_ci.json
 ```
 Compare with `runs\heldout_v6_drop_ci.json` (recall 0.92, 2.3 false windows/min, 0.74 discarded).
+With XGBoost, add `--gbm xgboost` to `train-stage1` and rescore with `runs\nexar_v7\stage1_model_drop_xgb.joblib`.
 
 ## Phase 4 — closed loop (fine-tune the detector on mined failures, prove it helps)
 Label-free (runs with what you have). The honest proof is re-mining held-out clips, not pseudo-label AP.
