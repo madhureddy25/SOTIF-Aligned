@@ -238,6 +238,92 @@ sotif-miner train-stage1 --run runs\nexar_v6 --root D:\data\nexar --no-raw
 sotif-miner train-stage1 --run runs\nexar_v6 --root D:\data\nexar --drop markers --no-raw
 ```
 
+## Step 1, automatic: are the false alarms real close calls? (GPU, no manual review)
+One command cuts the clips, runs the blind VLM judge (no telemetry), scores it and prints the decision.
+The judge is validated on the arms whose answer is known: labelled near-miss windows (it must call them close
+calls) and unflagged normal windows (it should not). If it fails, the command says its verdicts are not usable.
+Otherwise the false-alarm close-call share is corrected for the judge's own error rates (Rogan-Gladen) and the
+judge's cause tags decide Step 2. Resumable: rerun the same command after a stop.
+```
+pip install -e ".[review]"
+sotif-miner audit-false-alarms --run runs\nexar_heldout_v6_drop
+```
+If it reports the judge is not reliable, retry with the larger model (`ollama pull qwen3-vl:8b-instruct` once);
+the clips are reused and only the judging restarts:
+```
+sotif-miner audit-false-alarms --run runs\nexar_heldout_v6_drop --config configs\vlm8b.yaml
+```
+Result: `runs\nexar_heldout_v6_drop\false_alarm_audit.json`.
+
+### Optional: human review of the same clips
+Three arms on real video, shuffled and blinded: every window the model fired on the held-out normal clips
+(false alarms), random windows of the same normal clips it did NOT fire on (base rate), and windows around the
+*labelled* event of near-miss clips (positive control). Clips are cut from the source videos with ffmpeg
+(bundled by the `review` extra) under anonymous names; no GPU is needed for the human part.
+```
+pip install -e ".[review]"
+sotif-miner review-sheet --run runs\nexar_heldout_v6_drop --near-miss 50 --unflagged 50
+start runs\nexar_heldout_v6_drop\review.html
+```
+Type your name, review every item (keys 1-4, arrows, Space, S = slow motion, R = replay), press **Export CSV**.
+A second person can review the same page in their own browser for an agreement score.
+Independent blind judge on the GPU (Ollama; sees 10 frames per clip, no telemetry, resumable):
+```
+sotif-miner review-judge --run runs\nexar_heldout_v6_drop
+```
+Score everything together — open `review_key.json` only afterwards:
+```
+sotif-miner review-score --run runs\nexar_heldout_v6_drop --answers $env:USERPROFILE\Downloads\review_answers_<name>.csv --answers runs\nexar_heldout_v6_drop\review_judge.csv --out-json runs\review_scores.json
+```
+Decision rules (set before reviewing): near-miss controls recognised < 70 % -> the review is not reliable;
+flagged vs unflagged close-call rates (Fisher test) -> does the model find real close calls above the base rate;
+"adjacent lane" in >= 30 % of flagged non-conflicts -> build lane-relative cues (corridor fix first).
+
+## autoresearch: the Karpathy loop on Stage 1 (unattended)
+An agent edits one file (`src/sotif_miner/mining/experimental.py`), runs one fixed experiment, and keeps or reverts
+the change with git, round after round. The referee `sotif-miner autoresearch-eval` measures (5-fold CV AUC over 3
+fold/seed draws, false windows/min at recall >= 0.9, within-clip AUC), decides KEEP/DISCARD and logs to
+`autoresearch/state/` (git-ignored). Seven roles in `.claude/agents/` (planner, feature-engineer, runner, evaluator,
+auditor, analyst, scribe); `.claude/settings.json` allows only the commands and the one file the loop needs and
+denies reading the held-out run. Instructions: `autoresearch/program.md`. One round takes roughly 10-15 min.
+
+Needs Claude Code on this PC (where the GPU and data are), started from the repo folder:
+```
+cd D:\work\SOTIF-Aligned
+claude
+```
+then type: `Read autoresearch/program.md and run the loop. Tag: nov29.`
+Check the referee alone first (baseline, ~10-15 min):
+```
+mkdir autoresearch\state
+sotif-miner autoresearch-eval --run D:/work/sotif-miner/runs/nexar_v6 --perception D:/work/sotif-miner/runs/nexar_v4 --root D:/data/nexar --heldout D:/work/sotif-miner/runs/nexar_heldout --desc baseline
+```
+
+### autoresearch without Claude Code: the catalog sweep (PowerShell only)
+The same loop and referee, with the ideas taken from a catalog of 13 physically motivated cues
+(`src/sotif_miner/mining/cue_catalog.py`: curve-following corridor, adjacent-lane closing, headway, stopped ego,
+lead braking, cut-in lead switch, VRU closing, ...). Round 0 scores the recommended model; each round adds one cue and
+keeps it only on a KEEP verdict. All cues are computed once and cached (first run ~10-20 min), then each round only
+retrains (~5-10 min). Survivors are written into `experimental.py` (`KEPT`). Run from the repo folder:
+```
+cd D:\work\SOTIF-Aligned
+sotif-miner autoresearch-sweep --run D:/work/sotif-miner/runs/nexar_v6 --perception D:/work/sotif-miner/runs/nexar_v4 --root D:/data/nexar --heldout D:/work/sotif-miner/runs/nexar_heldout
+git add src/sotif_miner/mining/experimental.py
+git commit -m "autoresearch sweep: kept cues"
+```
+Every round is in `autoresearch\state\results.tsv`; the summary in `autoresearch\state\sweep_result.json`.
+
+### autoresearch: final held-out check (once, by the human, after the loop)
+Re-feature with the kept cues, retrain the recommended model, and score the untouched held-out clips once:
+```
+sotif-miner refeature --run runs\nexar_v4 --config configs\nexar.yaml --out runs\nexar_v7
+sotif-miner train-stage1 --run runs\nexar_v7 --root D:\data\nexar --drop markers
+sotif-miner refeature --run runs\nexar_heldout --config configs\nexar.yaml --out runs\nexar_heldout_v7
+sotif-miner rescore --run runs\nexar_heldout_v7 --model runs\nexar_v7\stage1_model_drop.joblib
+sotif-miner nexar-eval --run runs\nexar_heldout_v7 --root D:\data\nexar --split train --bootstrap 2000 --metrics-kind held_out --out-metrics runs\heldout_v7_ci.json
+```
+Compare with `runs\heldout_v6_drop_ci.json` (recall 0.92, 2.3 false windows/min, 0.74 discarded).
+
 ## Phase 4 — closed loop (fine-tune the detector on mined failures, prove it helps)
 Label-free (runs with what you have). The honest proof is re-mining held-out clips, not pseudo-label AP.
 ```

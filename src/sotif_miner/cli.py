@@ -718,6 +718,177 @@ def confound_cmd(run: Path = typer.Option(..., help="Nexar run folder (train spl
         out_json.write_text(json.dumps({"counts": counts, "rows": rows}, indent=2))
 
 
+@app.command("autoresearch-eval")
+def autoresearch_eval(
+        run: Path = typer.Option(..., help="Training run with stored features (e.g. runs\\nexar_v6)"),
+        perception: Path = typer.Option(..., help="Run holding perception/*.json.gz (e.g. runs\\nexar_v4)"),
+        root: Path = typer.Option(..., help="Nexar dataset root"),
+        heldout: Path = typer.Option(Path("runs/nexar_heldout"), help="Held-out run: refused if any clip leaks in"),
+        state: Path = typer.Option(Path("autoresearch/state"), help="Git-ignored loop state (results.tsv, best.json)"),
+        desc: str = typer.Option("", help="One line: what this experiment changed"),
+        config: Path | None = typer.Option(None, help="Override YAML"),
+        seeds: int = typer.Option(3, help="Fold/seed draws (noise estimate)"),
+        workers: int = typer.Option(0, help="Processes for the experimental cues (0 = all cores)"),
+        tests: bool = typer.Option(True, help="Run the fast guard tests first")):
+    """Referee for the autoresearch loop: score mining/experimental.py, decide KEEP/DISCARD, log it."""
+    from .eval.autoresearch import decide, evaluate, git_commit, record, run_tests
+
+    repo = Path(__file__).resolve().parents[2]
+    commit = git_commit(repo)
+    best_path = state / "best.json"
+    best = json.loads(best_path.read_text()) if best_path.exists() else None
+    if tests:
+        ok, tail = run_tests(repo)
+        if not ok:
+            record(state, commit, None, "CRASH", f"guard tests failed: {tail}", desc)
+            typer.echo(f"VERDICT: CRASH (guard tests failed: {tail})")
+            raise typer.Exit(1)
+    try:
+        r = evaluate(run, perception, root, load_config(config), tuple(range(seeds)), workers=workers,
+                     heldout=heldout, log=typer.echo)
+    except Exception as e:  # noqa: BLE001 - a broken experiment is logged as a crash, not a traceback
+        record(state, commit, None, "CRASH", f"{type(e).__name__}: {e}", desc)
+        typer.echo(f"VERDICT: CRASH ({type(e).__name__}: {e})")
+        raise typer.Exit(1) from e
+    verdict, reason = decide(best, r)
+    record(state, commit, r, verdict, reason, desc)
+    typer.echo("---")
+    for k in ("auc_mean", "auc_std", "fw_per_min", "recall", "early_recall", "compression", "within_clip_auc",
+              "threshold", "n_features", "seconds"):
+        typer.echo(f"{k}: {r[k]:.4f}" if isinstance(r[k], float) else f"{k}: {r[k]}")
+    if best:
+        typer.echo(f"best_so_far: auc {best['auc_mean']:.4f} fw/min {best['fw_per_min']:.2f} "
+                   f"within {best['within_clip_auc']:.3f} ({best.get('commit')})")
+    typer.echo(f"VERDICT: {verdict} ({reason})")
+
+
+@app.command("autoresearch-sweep")
+def autoresearch_sweep(
+        run: Path = typer.Option(..., help="Training run with stored features (e.g. runs\\nexar_v6)"),
+        perception: Path = typer.Option(..., help="Run holding perception/*.json.gz (e.g. runs\\nexar_v4)"),
+        root: Path = typer.Option(..., help="Nexar dataset root"),
+        heldout: Path = typer.Option(Path("runs/nexar_heldout"), help="Held-out run: refused if any clip leaks in"),
+        state: Path = typer.Option(Path("autoresearch/state"), help="Git-ignored loop state"),
+        only: str = typer.Option("", help="Comma list of catalog cues to try (default: all)"),
+        config: Path | None = typer.Option(None, help="Override YAML"),
+        seeds: int = typer.Option(3, help="Fold/seed draws (noise estimate)"),
+        workers: int = typer.Option(0, help="Processes for computing cues (0 = all cores)"),
+        write: bool = typer.Option(True, help="Write the kept cues into mining/experimental.py (KEPT)"),
+        tests: bool = typer.Option(True, help="Run the fast guard tests first")):
+    """The Karpathy loop without an LLM agent: try each catalog cue, keep it only if the referee says KEEP."""
+    from .eval.autoresearch import run_tests, sweep, write_kept
+
+    repo = Path(__file__).resolve().parents[2]
+    if tests:
+        ok, tail = run_tests(repo)
+        if not ok:
+            typer.echo(f"guard tests failed: {tail}")
+            raise typer.Exit(1)
+    r = sweep(run, perception, root, load_config(config), state, [x.strip() for x in only.split(",") if x.strip()],
+              tuple(range(seeds)), workers=workers, heldout=heldout, repo=repo, log=typer.echo)
+    b0, b = r["baseline"], r["best"]
+    typer.echo(f"\n{'cue':24s} {'verdict':8s} {'AUC':>7s} {'+-':>6s} {'fw/min':>7s} {'within':>7s}")
+    for x in r["rounds"]:
+        typer.echo(f"{x['cue']:24s} {x['verdict']:8s} {x['auc_mean']:7.4f} {x['auc_std']:6.4f} "
+                   f"{x['fw_per_min']:7.2f} {x['within_clip_auc']:7.3f}")
+    typer.echo(f"\nbaseline: AUC {b0['auc_mean']:.4f}, {b0['fw_per_min']:.2f} false windows/min, within {b0['within_clip_auc']:.3f}")
+    typer.echo(f"best:     AUC {b['auc_mean']:.4f}, {b['fw_per_min']:.2f} false windows/min, within {b['within_clip_auc']:.3f}")
+    typer.echo(f"kept cues: {r['kept'] or 'none'}")
+    if write:
+        typer.echo(f"written to {write_kept(r['kept'])} - commit it, then run the one-time held-out check")
+
+
+@app.command("audit-false-alarms")
+def audit_false_alarms(run: Path = typer.Option(..., help="Rescored held-out run (clips/*.json + source videos)"),
+                       config: Path | None = typer.Option(None, help="Override YAML (vlm backend/model)"),
+                       near_miss: int = typer.Option(50, help="Labelled near-miss windows (judge sensitivity)"),
+                       unflagged: int = typer.Option(50, help="Unflagged normal windows (base rate)"),
+                       frames: int = typer.Option(10, help="Frames per clip for the judge"),
+                       rebuild: bool = typer.Option(False, help="Re-cut clips and restart the judge from scratch")):
+    """Step 1, fully automatic: are the false alarms real close calls? Cut clips, blind VLM judge, score, decide."""
+    from .eval.review import audit
+    from .vlm.factory import build_backend
+
+    def prog(n, t):
+        if n % 25 == 0 or n == t:
+            typer.echo(f"  {n}/{t}")
+
+    r = audit(run, build_backend(load_config(config)), near_miss, unflagged, n_frames=frames, rebuild=rebuild,
+              progress=prog)
+    sens, fpr, fl = r["judge_sensitivity"], r["judge_false_close_call_rate"], r["flagged_close_call_observed"]
+    typer.echo("items: " + ", ".join(f"{k} {v}" for k, v in r["items"].items()) + f"   judge: {r['judge']}")
+    typer.echo(f"judge on labelled near-misses (sensitivity): {sens['share']:.2f} "
+               f"[{sens['ci95'][0]:.2f}, {sens['ci95'][1]:.2f}]")
+    typer.echo(f"judge 'close call' on unflagged normal (base rate / false positives): {fpr['share']:.2f} "
+               f"[{fpr['ci95'][0]:.2f}, {fpr['ci95'][1]:.2f}]")
+    typer.echo(f"flagged false alarms judged close calls: {fl['share']:.2f} [{fl['ci95'][0]:.2f}, {fl['ci95'][1]:.2f}]"
+               + (f"  -> corrected for judge error: {r['flagged_close_call_corrected']:.2f}"
+                  if r["flagged_close_call_corrected"] is not None else ""))
+    b = r["model_beats_base_rate"]
+    typer.echo(f"flagged vs unflagged: {b['difference']:+.2f} (one-sided Fisher p={b['fisher_p_one_sided']:.4f})")
+    typer.echo(f"top causes of flagged non-conflicts: {r['top_causes']}")
+    typer.echo(f"\nDECISION: {r['decision']}")
+    typer.echo(f"Full result: {(run / 'false_alarm_audit.json').resolve()}")
+
+
+@app.command("review-sheet")
+def review_sheet(run: Path = typer.Option(..., help="Rescored run (clips/*.json with windows + source videos)"),
+                 near_miss: int = typer.Option(50, help="Near-miss controls (labelled event windows of positives)"),
+                 unflagged: int = typer.Option(50, help="Random windows of normal clips the model did NOT flag"),
+                 context: float = typer.Option(1.0, help="Seconds of video added before and after each window"),
+                 seed: int = typer.Option(0, help="Sampling / shuffle seed")):
+    """Blind video review: every false alarm on normal clips + unflagged-normal and near-miss controls."""
+    from .eval.review import build_review
+
+    page, key, counts = build_review(run, near_miss, unflagged, seed, context,
+                                     progress=lambda n, t: typer.echo(f"  cut {n}/{t}") if n % 25 == 0 or n == t else None)
+    typer.echo(f"{counts['flagged_normal']} flagged (false-alarm) + {counts['unflagged_normal']} unflagged normal + "
+               f"{counts['near_miss']} near-miss windows, shuffled and blinded")
+    typer.echo(f"Open in a browser: {page.resolve()}")
+    typer.echo(f"Answer key (do not open before reviewing): {key.resolve()}")
+
+
+@app.command("review-judge")
+def review_judge(run: Path = typer.Option(..., help="Run with review_key.json and review_clips/"),
+                 config: Path | None = typer.Option(None, help="Override YAML (vlm backend/model)"),
+                 frames: int = typer.Option(10, help="Frames sampled per clip for the judge")):
+    """Independent blind VLM judge on the review clips (no telemetry, resumable)."""
+    from .eval.review import judge_review
+    from .vlm.factory import build_backend
+
+    cfg = load_config(config)
+    out = judge_review(run, build_backend(cfg), frames,
+                       progress=lambda n, t: typer.echo(f"  judged {n}/{t}") if n % 10 == 0 or n == t else None)
+    typer.echo(f"Judge verdicts: {out.resolve()}")
+
+
+@app.command("review-score")
+def review_score(run: Path = typer.Option(..., help="Run folder holding review_key.json"),
+                 answers: list[Path] = typer.Option(..., help="Answer CSVs (human exports and/or judge); repeatable"),
+                 out_json: Path | None = typer.Option(None, help="Also write the scores as JSON")):
+    """Score a blind review: false-alarm vs base-rate close calls, control recognition, causes, agreement."""
+    from .eval.review import score_review
+
+    s = score_review(answers, run / "review_key.json")
+    typer.echo("items: " + ", ".join(f"{k} {v}" for k, v in s["items"].items()))
+    for name, r in s["raters"].items():
+        typer.echo(f"\n== {name} ({r['answered']} answered)")
+        for kind, d in r["arms"].items():
+            typer.echo(f"  {kind} (n={d['n']}): " + "  ".join(
+                f"{v} {x['share']:.2f} [{x['ci95'][0]:.2f},{x['ci95'][1]:.2f}]" for v, x in d["verdicts"].items()))
+        c = r["flagged_vs_unflagged_close_call"]
+        typer.echo(f"  close calls: flagged {c['flagged']:.2f} vs unflagged {c['unflagged']:.2f} "
+                   f"(difference {c['difference']:+.2f}, one-sided Fisher p={c['fisher_p_one_sided']:.4f})")
+        top = sorted(r["arms"]["flagged_normal"]["causes_of_non_conflicts"].items(), key=lambda kv: -kv[1])
+        tagged = ", ".join(f"{k} {n}" for k, n in top if n)
+        typer.echo(f"  causes of flagged non-conflicts: {tagged or 'none tagged'}")
+    for pair, g in s["agreement"].items():
+        typer.echo(f"\nagreement {pair}: n={g['n']}, kappa {g['kappa_4class']:.2f} (4-class), "
+                   f"{g['kappa_close_call']:.2f} (close call vs not)")
+    if out_json:
+        out_json.write_text(json.dumps(s, indent=2))
+
+
 @app.command("nexar-eval")
 def nexar_eval(run: Path = typer.Option(..., help="Folder written by `sotif-miner nexar`"),
                root: Path = typer.Option(..., help="Nexar dataset root"),
