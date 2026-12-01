@@ -72,24 +72,37 @@ class Stage1Model:
 
 
 def zscores(feats: list[dict], cfg: dict, names: list[str] | None = None) -> np.ndarray:
-    """Signed robust z per feature vs. the previous `baseline_s` (NaN during warm-up)."""
+    """Signed robust z per feature vs. the previous `baseline_s` (NaN during warm-up).
+
+    Step k is compared with the window X[k-gap-base_n : k-gap] (shorter near the clip start): z = dir * (x - median)
+    / max(1.4826 * MAD, floor). Vectorised over the full-length windows; identical to the step-by-step loop."""
+    from numpy.lib.stride_tricks import sliding_window_view
+
     m = cfg["mining"]
     step_s = m["step_s"]
     base_n = max(2, int(round(m.get("baseline_s", 10.0) / step_s)))
     warm_n = int(round(m.get("warmup_s", 2.0) / step_s))
     gap = max(0, int(round(m.get("baseline_gap_s", 0.5) / step_s)))
     names = names or NAMES
-    X = np.array([[f.get(n, 0.0) for n in names] for f in feats], dtype=float)
+    X = np.array([[f.get(n, 0.0) for n in names] for f in feats], dtype=float).reshape(len(feats), len(names))
     Z = np.full_like(X, np.nan)
-    for k in range(len(X)):
+    n = len(X)
+    floors = np.array([FEATURES[x][2] for x in names], dtype=float)
+    dirs = np.array([FEATURES[x][1] for x in names], dtype=float)
+    full = gap + base_n  # first step whose reference window has its full length
+    for k in range(warm_n, min(n, full)):  # short windows near the clip start
         ref = X[max(0, k - gap - base_n):max(0, k - gap)]
-        if k < warm_n or len(ref) < 2:
+        if len(ref) < 2:
             continue
         med = np.median(ref, axis=0)
         mad = np.median(np.abs(ref - med), axis=0) * 1.4826
-        floors = np.array([FEATURES[n][2] for n in names])
-        dirs = np.array([FEATURES[n][1] for n in names])
         Z[k] = dirs * (X[k] - med) / np.maximum(mad, floors)
+    if n > full:
+        ks = np.arange(max(full, warm_n), n)
+        win = sliding_window_view(X[: n - gap], base_n, axis=0)[ks - full]  # (steps, features, base_n)
+        med = np.median(win, axis=-1)
+        mad = np.median(np.abs(win - med[..., None]), axis=-1) * 1.4826
+        Z[ks] = dirs * (X[ks] - med) / np.maximum(mad, floors)
     return np.clip(Z, -20, 20)
 
 
@@ -130,7 +143,18 @@ def step_labels(feats: list[dict], positive: bool, event_s: float | None, alert_
     return y
 
 
-def _new_model(seed: int = 0):
+def _new_model(seed: int = 0, cfg: dict | None = None):
+    """The Stage-1 booster. `stage1.gbm` picks it: "hgb" (scikit-learn, CPU; the original model) or "xgboost"
+    (`stage1.device`: "cuda" for the GPU, or "cpu"). Both use the same capacity: 300 trees, learning rate 0.05,
+    31 leaves, L2 1.0, a minimum leaf size of ~40 rows (min_child_weight 10 = 40 x the maximum log-loss hessian)."""
+    s1 = (cfg or {}).get("stage1", {}) or {}
+    if s1.get("gbm", "hgb") == "xgboost":
+        from xgboost import XGBClassifier
+
+        return XGBClassifier(n_estimators=300, learning_rate=0.05, max_leaves=31, max_depth=0, grow_policy="lossguide",
+                             tree_method="hist", min_child_weight=10.0, reg_lambda=1.0, random_state=seed,
+                             device=s1.get("device", "cuda"), n_jobs=s1.get("n_jobs", 0) or None,
+                             eval_metric="logloss")
     from sklearn.ensemble import HistGradientBoostingClassifier
 
     return HistGradientBoostingClassifier(max_iter=300, learning_rate=0.05, max_leaf_nodes=31,
@@ -146,7 +170,16 @@ def _balanced_fit(model, X: np.ndarray, y: np.ndarray):
         reps = max(1, int(round(len(big) / len(small))))
         idx = np.concatenate([big, np.tile(small, reps)])
         X, y = X[idx], y[idx]
-    return model.fit(X, y)
+    try:
+        return model.fit(X, y)
+    except Exception as e:  # noqa: BLE001 - XGBoost without a usable CUDA device: fall back to its CPU path
+        if getattr(model, "device", None) in ("cuda", "gpu") and "xgboost" in type(model).__module__:
+            import warnings
+
+            warnings.warn(f"XGBoost could not use the GPU ({e}); training on the CPU instead", stacklevel=2)
+            model.set_params(device="cpu")
+            return model.fit(X, y)
+        raise
 
 
 def build_dataset(recs: list[dict], cfg: dict, offsets: list[int], names: list[str] | None = None,
@@ -185,16 +218,19 @@ def cross_validate(recs: list[dict], cfg: dict, causal: bool = False, folds: int
     order = np.concatenate([pos_idx, neg_idx])
     fold_of = np.empty(len(recs), dtype=int)
     fold_of[order] = np.arange(len(order)) % folds
+    # Each clip's design matrix and labels do not depend on the fold: build them once, reuse in every fold.
+    mats = [design_matrix(r["features"], cfg, offsets, names, raw_levels) for r in recs]
+    labels = [step_labels(r["features"], bool(r.get("positive")), r.get("event_s"), r.get("alert_s")) for r in recs]
     oof: dict[str, np.ndarray] = {}
     for f in range(folds):
-        train = [recs[i] for i in clip_idx if fold_of[i] != f]
-        test = [recs[i] for i in clip_idx if fold_of[i] == f]
-        X, y, _ = build_dataset(train, cfg, offsets, names, raw_levels)
+        train = [i for i in clip_idx if fold_of[i] != f]
+        X = np.vstack([mats[i][labels[i] >= 0] for i in train])
+        y = np.concatenate([labels[i][labels[i] >= 0] for i in train])
         if len(np.unique(y)) < 2:
             raise ValueError("training fold has a single class; need positive and negative clips")
-        m = _balanced_fit(_new_model(seed), X, y)
-        for r in test:
-            oof[r["clip_id"]] = m.predict_proba(design_matrix(r["features"], cfg, offsets, names, raw_levels))[:, 1]
+        m = _balanced_fit(_new_model(seed, cfg), X, y)
+        for i in clip_idx[fold_of == f]:
+            oof[recs[i]["clip_id"]] = m.predict_proba(mats[i])[:, 1]
     return oof
 
 
@@ -203,7 +239,7 @@ def fit(recs: list[dict], cfg: dict, causal: bool = False, threshold: float = 0.
     offsets = offsets_for(causal)
     names = list(names or NAMES)
     X, y, _ = build_dataset(recs, cfg, offsets, names, raw_levels)
-    return Stage1Model(_balanced_fit(_new_model(seed), X, y), offsets, causal, threshold, X.shape[1], names=names,
+    return Stage1Model(_balanced_fit(_new_model(seed, cfg), X, y), offsets, causal, threshold, X.shape[1], names=names,
                        raw=raw_levels)
 
 

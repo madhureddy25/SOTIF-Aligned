@@ -478,31 +478,53 @@ def cards_report(run: Path = typer.Option(..., help="Run folder with evidence/*/
 @app.command("refeature")
 def refeature_cmd(run: Path = typer.Option(..., help="Run folder with perception/*.json.gz"),
                   config: Path | None = typer.Option(None, help="Override YAML"),
-                  out: Path | None = typer.Option(None, help="Write to a new run folder (default: in place)")):
+                  out: Path | None = typer.Option(None, help="Write to a new run folder (default: in place)"),
+                  workers: int = typer.Option(0, help="Parallel processes (0 = all CPU cores, 1 = sequential)")):
     """Recompute features + scores from cached perception (new feature code, no detection re-run)."""
-    from .mining.runner import load_log
-    from .mining.scorer import compute_features, rescore
+    import time
 
     cfg = load_config(config)
     out = out or run
-    n = nw = 0
-    for g in sorted((run / "perception").glob("*.json.gz")):
-        clip_id = g.name[: -len(".json.gz")]
-        old = run / "clips" / f"{clip_id}.json"
-        extra = {}
-        if old.exists():
-            rec = json.loads(old.read_text())
-            extra = {k: v for k, v in rec.items() if k not in ("clip_id", "duration_s", "fps", "windows", "samples",
-                                                               "features", "implicated", "last_frame")}
-        log = load_log(g)
-        feats, impl = compute_features(log, cfg)
-        last = log.frames[-1].frame if log.frames else 0
-        samples, windows = rescore(feats, impl, cfg, log.fps, last, clip_id, extra.get("source", ""))
-        dur = (log.frames[-1].t + 1 / log.fps) if log.frames else 0.0
-        _write_clip(out / "clips", clip_id, samples, windows, dur, log.fps, extra, feats, impl, last)
+    jobs = [(str(g), str(run), str(out), cfg) for g in sorted((run / "perception").glob("*.json.gz"))]
+    t0, n, nw = time.time(), 0, 0
+    if workers == 1:
+        results = map(_refeature_clip, jobs)
+    else:
+        import multiprocessing as mp
+
+        pool = mp.get_context("spawn").Pool(workers or None)
+        results = pool.imap_unordered(_refeature_clip, jobs, chunksize=4)
+    for k in results:
         n += 1
-        nw += len(windows)
+        nw += k
+        if n % 100 == 0 or n == len(jobs):
+            typer.echo(f"  {n}/{len(jobs)} clips ({time.time() - t0:.0f} s)")
+    if workers != 1:
+        pool.close()
+        pool.join()
     typer.echo(f"Re-featured {n} clips -> {nw} windows in {out.resolve()}")
+
+
+def _refeature_clip(args: tuple[str, str, str, dict]) -> int:
+    """Worker: recompute one clip's features, scores and windows from its perception cache; returns #windows."""
+    from .mining.runner import load_log
+    from .mining.scorer import compute_features, rescore
+
+    g, run, out, cfg = Path(args[0]), Path(args[1]), Path(args[2]), args[3]
+    clip_id = g.name[: -len(".json.gz")]
+    old = run / "clips" / f"{clip_id}.json"
+    extra = {}
+    if old.exists():
+        rec = json.loads(old.read_text())
+        extra = {k: v for k, v in rec.items() if k not in ("clip_id", "duration_s", "fps", "windows", "samples",
+                                                           "features", "implicated", "last_frame")}
+    log = load_log(g)
+    feats, impl = compute_features(log, cfg)
+    last = log.frames[-1].frame if log.frames else 0
+    samples, windows = rescore(feats, impl, cfg, log.fps, last, clip_id, extra.get("source", ""))
+    dur = (log.frames[-1].t + 1 / log.fps) if log.frames else 0.0
+    _write_clip(out / "clips", clip_id, samples, windows, dur, log.fps, extra, feats, impl, last)
+    return len(windows)
 
 
 @app.command("train-stage1")
@@ -521,7 +543,9 @@ def train_stage1(run: Path = typer.Option(..., help="Nexar run folder with store
                                           "'markers' = the clip markers from the confound check"),
                  no_raw: bool = typer.Option(False, help="Z-scores only: no absolute feature levels, so the "
                                              "model sees only change within each clip"),
-                 tag: str = typer.Option("", help="Suffix for the output files (default: derived from the options)")):
+                 tag: str = typer.Option("", help="Suffix for the output files (default: derived from the options)"),
+                 gbm: str | None = typer.Option(None, help="Stage-1 booster: hgb (scikit-learn, CPU) or xgboost (GPU)"),
+                 device: str | None = typer.Option(None, help="xgboost device: cuda (GPU, default) or cpu")):
     """Train the learned Stage 1 scorer; report clip-grouped cross-validated metrics per threshold."""
     import copy
 
@@ -541,7 +565,8 @@ def train_stage1(run: Path = typer.Option(..., help="Nexar run folder with store
     )
     from .mining.scorer import slice_windows
 
-    cfg = load_config(config)
+    cfg = _apply_gbm(load_config(config), gbm, device)
+    booster = cfg['stage1'].get('gbm', 'hgb')
     recs = [json.loads(f.read_text()) for f in sorted((run / "clips").glob("*.json"))]
     recs = [r for r in recs if r.get("features") and "positive" in r]
     if not recs:
@@ -621,10 +646,10 @@ def train_stage1(run: Path = typer.Option(..., help="Nexar run folder with store
                                           "negative_windows_per_minute", "compression"), n=1000)
     cv_ci["_meta"] = {"kind": "cross_validated_out_of_fold", "threshold": best_thr, "folds": folds,
                       "n_clips": len(recs), "step_auc": step_auc, "causal": causal, "n_features": len(names),
-                      "dropped": drop, "raw_levels": raw_levels}
+                      "dropped": drop, "raw_levels": raw_levels, "gbm": booster}
     if not tag:
         tag = "_".join(x for x in ("legacy" if legacy_features else "", "drop" if drop else "",
-                                   "zonly" if no_raw else "") if x)
+                                   "zonly" if no_raw else "", "xgb" if booster == "xgboost" else "") if x)
     tag = ("_causal" if causal else "") + (f"_{tag.lstrip('_')}" if tag else "")
     cv_path = run / f"stage1_cv_metrics{tag}.json"
     cv_path.write_text(json.dumps(cv_ci, indent=2))
@@ -718,6 +743,18 @@ def confound_cmd(run: Path = typer.Option(..., help="Nexar run folder (train spl
         out_json.write_text(json.dumps({"counts": counts, "rows": rows}, indent=2))
 
 
+def _apply_gbm(cfg: dict, gbm: str | None, device: str | None) -> dict:
+    """--gbm / --device override the config's stage1 section (hgb = scikit-learn CPU, xgboost = GPU-capable)."""
+    s1 = cfg.setdefault("stage1", {})
+    if gbm:
+        if gbm not in ("hgb", "xgboost"):
+            raise typer.BadParameter("--gbm must be hgb or xgboost")
+        s1["gbm"] = gbm
+    if device:
+        s1["device"] = device
+    return cfg
+
+
 @app.command("autoresearch-eval")
 def autoresearch_eval(
         run: Path = typer.Option(..., help="Training run with stored features (e.g. runs\\nexar_v6)"),
@@ -729,11 +766,16 @@ def autoresearch_eval(
         config: Path | None = typer.Option(None, help="Override YAML"),
         seeds: int = typer.Option(3, help="Fold/seed draws (noise estimate)"),
         workers: int = typer.Option(0, help="Processes for the experimental cues (0 = all cores)"),
+        gbm: str | None = typer.Option(None, help="Stage-1 booster: hgb (scikit-learn, CPU) or xgboost (GPU)"),
+        device: str | None = typer.Option(None, help="xgboost device: cuda (GPU, default) or cpu"),
         tests: bool = typer.Option(True, help="Run the fast guard tests first")):
     """Referee for the autoresearch loop: score mining/experimental.py, decide KEEP/DISCARD, log it."""
     from .eval.autoresearch import decide, evaluate, git_commit, record, run_tests
 
     repo = Path(__file__).resolve().parents[2]
+    cfg = _apply_gbm(load_config(config), gbm, device)
+    if cfg["stage1"].get("gbm", "hgb") != "hgb" and state == Path("autoresearch/state"):
+        state = Path(f"autoresearch/state_{cfg['stage1']['gbm']}")  # never compare across boosters
     commit = git_commit(repo)
     best_path = state / "best.json"
     best = json.loads(best_path.read_text()) if best_path.exists() else None
@@ -744,7 +786,7 @@ def autoresearch_eval(
             typer.echo(f"VERDICT: CRASH (guard tests failed: {tail})")
             raise typer.Exit(1)
     try:
-        r = evaluate(run, perception, root, load_config(config), tuple(range(seeds)), workers=workers,
+        r = evaluate(run, perception, root, cfg, tuple(range(seeds)), workers=workers,
                      heldout=heldout, log=typer.echo)
     except Exception as e:  # noqa: BLE001 - a broken experiment is logged as a crash, not a traceback
         record(state, commit, None, "CRASH", f"{type(e).__name__}: {e}", desc)
@@ -774,6 +816,8 @@ def autoresearch_sweep(
         seeds: int = typer.Option(3, help="Fold/seed draws (noise estimate)"),
         workers: int = typer.Option(0, help="Processes for computing cues (0 = all cores)"),
         write: bool = typer.Option(True, help="Write the kept cues into mining/experimental.py (KEPT)"),
+        gbm: str | None = typer.Option(None, help="Stage-1 booster: hgb (scikit-learn, CPU) or xgboost (GPU)"),
+        device: str | None = typer.Option(None, help="xgboost device: cuda (GPU, default) or cpu"),
         tests: bool = typer.Option(True, help="Run the fast guard tests first")):
     """The Karpathy loop without an LLM agent: try each catalog cue, keep it only if the referee says KEEP."""
     from .eval.autoresearch import run_tests, sweep, write_kept
@@ -784,7 +828,11 @@ def autoresearch_sweep(
         if not ok:
             typer.echo(f"guard tests failed: {tail}")
             raise typer.Exit(1)
-    r = sweep(run, perception, root, load_config(config), state, [x.strip() for x in only.split(",") if x.strip()],
+    cfg = _apply_gbm(load_config(config), gbm, device)
+    if cfg["stage1"].get("gbm", "hgb") != "hgb" and state == Path("autoresearch/state"):
+        state = Path(f"autoresearch/state_{cfg['stage1']['gbm']}")  # never compare across boosters
+    typer.echo(f"Stage-1 booster: {cfg['stage1'].get('gbm', 'hgb')}; loop state: {state}")
+    r = sweep(run, perception, root, cfg, state, [x.strip() for x in only.split(",") if x.strip()],
               tuple(range(seeds)), workers=workers, heldout=heldout, repo=repo, log=typer.echo)
     b0, b = r["baseline"], r["best"]
     typer.echo(f"\n{'cue':24s} {'verdict':8s} {'AUC':>7s} {'+-':>6s} {'fw/min':>7s} {'within':>7s}")
