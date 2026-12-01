@@ -23,7 +23,7 @@ from __future__ import annotations
 from ..schemas import FrameRecord
 from .cue_catalog import CUES
 
-KEPT: list[str] = []
+KEPT: list[str] = ['z.edge_close_vehicles']
 
 CUSTOM: dict[str, tuple[str, int, float]] = {}
 

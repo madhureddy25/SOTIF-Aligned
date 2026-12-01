@@ -181,6 +181,21 @@ This is the part that makes the results credible — we did not paper over anyth
     (stopped traffic, adjacent lane, parked vehicles, lead braking) are unvalidated and only seed the cue catalog.
     Whether Nexar's normal clips hide close calls needs a stronger, video-native judge or human review.
 
+15. **The Karpathy loop on Stage 1: one cue out of thirteen, and no lane detector.** `autoresearch-sweep` tried 13
+    physically motivated cues from cached tracks, one per round, each scored by the fixed referee (5-fold CV over the
+    1,300 training clips, 3 fold/seed draws; KEEP only above max(0.002, 2 x seed std), no rise in false windows, no
+    fall in within-clip AUC; held-out clips locked). Baseline AUC 0.9168 (seed spread +-0.0005).
+    - Discarded: curve-following corridor (lead size +0.0004, closing +0.0001), adjacent-lane closing (+0.0001),
+      lead lateral offset (+0.0007), any closing, closing count, lead ground approach, time headway (-0.0009),
+      stopped ego (+0.0007), VRU closing, lead braking (quadratic), cut-in lead switch - all within noise.
+    - Kept: **z.edge_close_vehicles** (large road users touching the left/right image edge - vehicles right beside the
+      car): AUC 0.9194 (+0.0026 vs. a 0.0020 bar), false windows unchanged (1.83/min), within-clip AUC 0.930 -> 0.933.
+    Readings: (1) every lane-relative proxy failed, so a lane-detector pass (Step 2) is not worth building - the
+    lead-vehicle cues already carry that information; (2) track-based cues look saturated near AUC 0.92; (3) the kept
+    gain is marginal and, with 13 tries, has roughly a one-in-four chance of being luck - it stays provisional until
+    the one-time held-out check, and it did not reduce false alarms. The sweep took ~14 h on CPU; about half of each
+    round is recomputing per-clip z-scores, which can be cached.
+
 Each fix is a separate commit with the evidence in its message.
 
 ---
