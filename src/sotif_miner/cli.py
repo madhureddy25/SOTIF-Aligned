@@ -567,6 +567,9 @@ def train_stage1(run: Path = typer.Option(..., help="Nexar run folder with store
 
     cfg = _apply_gbm(load_config(config), gbm, device)
     booster = cfg['stage1'].get('gbm', 'hgb')
+    if not (run / "clips").is_dir():
+        raise typer.BadParameter(f"run folder not found: {run.resolve() / 'clips'} - run this from the folder that "
+                                 "holds runs\\ (e.g. D:\\work\\sotif-miner) or pass a full path")
     recs = [json.loads(f.read_text()) for f in sorted((run / "clips").glob("*.json"))]
     recs = [r for r in recs if r.get("features") and "positive" in r]
     if not recs:

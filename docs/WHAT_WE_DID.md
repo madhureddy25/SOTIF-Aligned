@@ -196,6 +196,16 @@ This is the part that makes the results credible — we did not paper over anyth
     the one-time held-out check, and it did not reduce false alarms. The sweep took ~14 h on CPU; about half of each
     round is recomputing per-clip z-scores, which can be cached.
 
+    *Confirmation.* (a) A second sweep with XGBoost on the GPU (same capacity; baseline AUC 0.9168, identical to
+    scikit-learn) kept the **same single cue** (+0.0027) and rejected the same twelve, in ~45 min instead of ~14 h.
+    Both sweeps share the training data and folds, so this rules out a booster quirk, not data luck. (b) The one-time
+    held-out check, XGBoost with vs. without the cue on the same 200 untouched clips: recall 0.93 vs 0.93,
+    false windows **2.39** [2.08, 2.71] vs 2.49 [2.16, 2.82] /min, video discarded **0.733** vs 0.724, normal
+    clips with a window 0.81 vs 0.84, early recall 0.75 vs 0.78 (3 clips); CV AUC 0.920 vs 0.917. The cue passes
+    the pre-set "no worse" rule, but every difference is inside the CIs: consistent with a small gain, not a
+    demonstrated one. XGBoost + cue is equivalent on held-out clips to the scikit-learn headline model (recall 0.92,
+    2.27 false windows/min, 0.74 discarded) and ~18x faster to train, so it becomes the working model.
+
 Each fix is a separate commit with the evidence in its message.
 
 ---

@@ -180,3 +180,12 @@ def test_cli_train_and_apply(tmp_path, cfg):
     res = CliRunner().invoke(app, ["rescore", "--run", str(run), "--model", str(run / "stage1_model.joblib"),
                                    "--out", str(tmp_path / "applied")])
     assert res.exit_code == 0 and "Re-scored 16 clips" in res.output, res.output
+
+
+def test_cli_train_stage1_names_a_missing_run_folder(tmp_path):
+    from typer.testing import CliRunner
+
+    from sotif_miner.cli import app
+
+    r = CliRunner().invoke(app, ["train-stage1", "--run", str(tmp_path / "runs" / "nope"), "--root", str(tmp_path)])
+    assert r.exit_code != 0 and "run folder not found" in r.output
