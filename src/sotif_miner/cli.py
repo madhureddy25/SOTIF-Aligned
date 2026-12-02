@@ -407,18 +407,135 @@ def export_manifest(mine_run: Path = typer.Option(..., help="Mined run (percepti
 
 
 @app.command()
-def finetune(dataset: Path = typer.Option(..., help="COCO dataset folder from export-manifest"),
+def finetune(dataset: Path = typer.Option(..., help="COCO dataset folder (export-manifest or coda-prepare)"),
              out: Path = typer.Option(Path("checkpoints/ft"), help="Checkpoint output folder"),
-             size: str = typer.Option("nano", help="nano | small | medium | large (nano fits ~6 GB)"),
+             size: str = typer.Option("nano", help="nano | small | medium | large (nano/small fit ~6 GB)"),
              epochs: int = typer.Option(20), batch_size: int = typer.Option(2),
-             grad_accum: int = typer.Option(8), device: str = typer.Option("cuda")):
-    """Stage 5b: fine-tune RF-DETR on the co-training dataset (GPU)."""
+             grad_accum: int = typer.Option(8), lr: float = typer.Option(1e-4),
+             resolution: int | None = typer.Option(None, help="Input size (multiple of 32); lower saves VRAM"),
+             device: str = typer.Option("cuda")):
+    """Stage 5b: fine-tune RF-DETR on a COCO dataset (GPU)."""
     from .remediation.finetune import finetune as _ft
 
-    best = _ft(dataset, out, size, epochs, batch_size, grad_accum, device=device)
+    best = _ft(dataset, out, size, epochs, batch_size, grad_accum, resolution=resolution, device=device, lr=lr)
     typer.echo(f"Best checkpoint: {best.resolve()}")
-    typer.echo("Re-mine a held-out run with it using a config whose detector.weights points here, then:")
-    typer.echo("  sotif-miner eval-closed-loop --before <baseline_run> --after <finetuned_run> --root D:\\data\\nexar")
+    try:
+        import rfdetr  # noqa: PLC0415
+
+        m = getattr(rfdetr, "RFDETR" + {"nano": "Nano", "small": "Small", "medium": "Medium", "large": "Large"}[size])(
+            pretrain_weights=str(best))
+        typer.echo(f"Classes the checkpoint reports: {list(m.class_names)}")
+    except Exception as e:  # noqa: BLE001 - informational only
+        typer.echo(f"(could not read class names back: {e})")
+    typer.echo("Score it on CODA:  sotif-miner coda-eval --weights <checkpoint> --size " + size + " ...")
+
+
+@app.command("coda-prepare")
+def coda_prepare(coda_val: Path = typer.Option(..., help="CODA2022 val folder (annotations.json + images)"),
+                 out: Path = typer.Option(..., help="Output dataset folder for `finetune`"),
+                 replay_run: Path | None = typer.Option(None, help="Mined Nexar TRAINING run (perception cache) "
+                                                                     "for replay frames"),
+                 heldout: Path | None = typer.Option(None, help="Held-out run: its clips are never used for replay"),
+                 replay_frames: int = typer.Option(2000, help="Nexar replay frames (0 = CODA only)"),
+                 replay_thresh: float = typer.Option(0.5, help="Min detector score for a replay pseudo-label"),
+                 val_frac: float = typer.Option(0.15), seed: int = typer.Option(0)):
+    """Phase 4: CODA2022 val (+ Nexar replay frames) -> RF-DETR fine-tuning dataset. Never reads the CODA test set."""
+    from .io.video import native_fps, read_frames
+    from .remediation.coda import plan_replay, prepare_coda
+
+    replay, images = [], {}
+    if replay_run is not None and replay_frames > 0:
+        if not (replay_run / "perception").exists():
+            raise typer.BadParameter(f"no perception cache under {replay_run} (run from the folder holding runs\\)")
+        exclude = {f.stem for f in (heldout / "clips").glob("*.json")} if heldout and (heldout / "clips").exists() else set()
+        replay = plan_replay(replay_run, replay_frames, replay_thresh, exclude, seed)
+        need: dict[str, list[int]] = {}
+        for r in replay:
+            need.setdefault(r.clip_id, []).append(r.frame)
+        src = {}
+        for cid in need:
+            cj = replay_run / "clips" / f"{cid}.json"
+            rec = json.loads(cj.read_text()) if cj.exists() else {}
+            if rec.get("source") and Path(rec["source"]).exists():
+                src[cid] = (rec["source"], max(1, round(native_fps(rec["source"]) / rec["fps"])))
+        typer.echo(f"Reading {len(replay)} replay frames from {len(need)} Nexar clips "
+                   f"({len(exclude)} held-out clips excluded) ...")
+        for k, (cid, frames) in enumerate(need.items(), 1):
+            if cid not in src:
+                continue
+            for fr, img in read_frames(src[cid][0], sorted(frames), src[cid][1]).items():
+                images[(cid, fr)] = img
+            if k % 200 == 0:
+                typer.echo(f"  {k}/{len(need)} clips")
+        if not images:
+            typer.echo("WARNING: no replay frame could be read (video paths in the run's clip records missing?)")
+    summary = prepare_coda(coda_val, out, replay, images, val_frac=val_frac, seed=seed)
+    typer.echo(json.dumps(summary, indent=2))
+    typer.echo(f"Category mapping applied: {out / 'class_map.json'}")
+    typer.echo(f"Next: sotif-miner finetune --dataset {out} --size small --out checkpoints\\coda_small")
+
+
+@app.command("coda-eval")
+def coda_eval(coda_test: Path = typer.Option(..., help="CODA2022 test folder (annotations.json + images)"),
+              out: Path = typer.Option(..., help="Output JSON (metrics); predictions cached next to it"),
+              seen_from: Path | None = typer.Option(None, help="CODA2022 val annotations (defines 'unseen' categories)"),
+              weights: str | None = typer.Option(None, help="Fine-tuned checkpoint (.pth); omit for the base model"),
+              size: str = typer.Option("small", help="nano | small | medium | large"),
+              op_threshold: float = typer.Option(0.25, help="Pipeline operating threshold for recall@op"),
+              max_images: int | None = typer.Option(None, help="Score only the first N images (quick check)"),
+              rescore: bool = typer.Option(False, help="Reuse cached predictions, no GPU")):
+    """Phase 4: score a detector on the untouched CODA2022 test set (class-agnostic recall by subset + mAP)."""
+    from .eval.coda_eval import predict, score, seen_names
+
+    preds = out.with_name(out.stem + "_predictions.json")
+    if not (rescore and preds.exists()):
+        from .perception.detector import RFDETRDetector
+
+        det = RFDETRDetector(size, threshold=0.05, weights=weights, keep_other=True)
+        typer.echo(f"Detecting with {det.name} on {coda_test} ...")
+        t0 = time.time()
+        predict(det, coda_test, preds, max_images, log=typer.echo)
+        typer.echo(f"  done in {time.time() - t0:.0f}s -> {preds}")
+    res = score(coda_test, preds, seen_names(seen_from), op_threshold)
+    out.write_text(json.dumps(res, indent=2))
+    typer.echo(f"\n{res['detector']} on {res['images']} CODA test images (recall: IoU>=0.5, score>={op_threshold})")
+    for k, v in res["recall@op"].items():
+        typer.echo(f"  recall {k:<18} {v['recall'] if v['recall'] is not None else '-':>7}   n={v['n']}")
+    for k, v in res["coco"].items():
+        typer.echo(f"  coco   {k:<18} {v}")
+    typer.echo(f"Saved: {out}")
+
+
+@app.command("coda-compare")
+def coda_compare(coda_test: Path = typer.Option(..., help="CODA2022 test folder"),
+                 base: Path = typer.Option(..., help="coda-eval output JSON of the base detector"),
+                 tuned: Path = typer.Option(..., help="coda-eval output JSON of the fine-tuned detector"),
+                 seen_from: Path | None = typer.Option(None, help="CODA2022 val annotations"),
+                 op_threshold: float = typer.Option(0.25), bootstrap: int = typer.Option(2000),
+                 out: Path | None = typer.Option(None)):
+    """Phase 4: paired bootstrap (over images) of the recall change, base -> fine-tuned, per subset."""
+    from .eval.coda_eval import compare, seen_names
+
+    def preds(p: Path) -> Path:
+        return p.with_name(p.stem + "_predictions.json")
+
+    res = compare(coda_test, preds(base), preds(tuned), seen_names(seen_from), op_threshold, bootstrap)
+    for name, path in (("base", base), ("tuned", tuned)):
+        if path.exists():
+            res[f"coco_{name}"] = json.loads(path.read_text()).get("coco")
+    typer.echo(f"{res['a']} -> {res['b']} on {res['images']} images (paired bootstrap, {bootstrap} draws)")
+    typer.echo(f"  {'subset':<18} {'n':>6} {'base':>7} {'tuned':>7} {'change':>8}  95% CI            verdict")
+    for k, v in res["subsets"].items():
+        typer.echo(f"  {k:<18} {v['n']:>6} {v['recall_a']:>7.3f} {v['recall_b']:>7.3f} {v['diff']:>+8.3f}  "
+                   f"[{v['ci95'][0]:+.3f}, {v['ci95'][1]:+.3f}]  {v['verdict']}")
+    cb, ct = res.get("coco_base") or {}, res.get("coco_tuned") or {}
+    for k in ct:
+        a, b = cb.get(k, {}), ct.get(k, {})
+        if "AP" in a and "AP" in b:
+            typer.echo(f"  coco {k:<20} AP {a['AP']:.3f} -> {b['AP']:.3f}   AR100 {a['AR100']:.3f} -> {b['AR100']:.3f}")
+    if out:
+        out.write_text(json.dumps(res, indent=2))
+        typer.echo(f"Saved: {out}")
 
 
 @app.command("eval-closed-loop")

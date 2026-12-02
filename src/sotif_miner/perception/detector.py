@@ -7,7 +7,7 @@ from typing import Protocol
 
 import numpy as np
 
-from ..config import map_class
+from ..config import unify_class
 from ..schemas import Detection
 
 # COCO-91 category id -> name as used by RF-DETR's COCO-pretrained checkpoints.
@@ -27,13 +27,16 @@ class Detector(Protocol):
 class RFDETRDetector:
     """Wraps the `rfdetr` package. Imported lazily so CPU tests never load torch.
 
-    `class_names` overrides the COCO mapping for fine-tuned checkpoints (index -> unified class).
+    Labels: `class_names` (index -> name) overrides everything; otherwise a fine-tuned checkpoint (`weights`) reports
+    its own class names, and the COCO-pretrained model its COCO names. Every name goes through `unify_class`. Boxes
+    whose class is outside the unified ontology are dropped, unless `keep_other` (class-agnostic evaluation), which
+    keeps them as "other". A fine-tuned class literally named "other" (unknown obstacle) is always kept.
     """
 
     SIZES = {"nano": "Nano", "small": "Small", "medium": "Medium", "large": "Large"}
 
     def __init__(self, size: str = "medium", threshold: float = 0.25, weights: str | None = None,
-                 class_names: list[str] | None = None, segmentation: bool = False):
+                 class_names: list[str] | None = None, segmentation: bool = False, keep_other: bool = False):
         import rfdetr  # noqa: PLC0415
 
         cls_name = ("RFDETRSeg" if segmentation else "RFDETR") + self.SIZES[size]
@@ -41,32 +44,53 @@ class RFDETRDetector:
         self.model = model_cls(pretrain_weights=weights) if weights else model_cls()
         self.threshold = threshold
         self.class_names = class_names
-        self.name = f"rfdetr-{size}{'-seg' if segmentation else ''}"
+        self.keep_other = keep_other
+        self.name = f"rfdetr-{size}{'-seg' if segmentation else ''}{'-ft' if weights else ''}"
         try:  # rfdetr's own COCO-91 id -> name table, when available
             from rfdetr.assets.coco_classes import COCO_CLASSES  # noqa: PLC0415
 
             self.coco_names = dict(COCO_CLASSES)
         except ImportError:
             self.coco_names = COCO_ID_TO_NAME
+        self.model_names = None
+        if weights and class_names is None:
+            try:
+                self.model_names = list(self.model.class_names)
+            except Exception:  # noqa: BLE001 - older rfdetr without the property
+                self.model_names = None
         if hasattr(self.model, "optimize_for_inference"):
             try:
                 self.model.optimize_for_inference()
             except Exception:  # noqa: BLE001 - optional speedup, not available on every build
                 pass
 
+    def raw_name(self, cid: int, reported: str | None = None) -> str:
+        if self.class_names is not None:
+            return self.class_names[cid] if 0 <= cid < len(self.class_names) else "other"
+        if reported:
+            return reported
+        if self.model_names is not None:
+            return self.model_names[cid] if 0 <= cid < len(self.model_names) else "other"
+        return self.coco_names.get(cid, "other")
+
     def detect(self, image: np.ndarray, frame_index: int | None = None) -> list[Detection]:
         rgb = image[:, :, ::-1].copy()
         dets = self.model.predict(rgb, threshold=self.threshold)
-        out = []
-        for box, score, cid in zip(dets.xyxy, dets.confidence, dets.class_id, strict=False):
-            if self.class_names is not None:
-                cls = self.class_names[int(cid)] if int(cid) < len(self.class_names) else "other"
-            else:
-                cls = map_class("coco", self.coco_names.get(int(cid), "other"))
-            if cls == "other" and self.class_names is None:
-                continue
-            out.append(Detection(box=tuple(float(v) for v in box), score=float(score), cls=cls))
-        return out
+        data = getattr(dets, "data", None)
+        reported = data.get("class_name") if isinstance(data, dict) else None
+        return to_detections(dets.xyxy, dets.confidence, dets.class_id,
+                             [self.raw_name(int(c), None if reported is None else reported[i])
+                              for i, c in enumerate(dets.class_id)], self.keep_other)
+
+
+def to_detections(xyxy, scores, class_ids, raw_names: list[str], keep_other: bool = False) -> list[Detection]:
+    out = []
+    for box, score, raw in zip(xyxy, scores, raw_names, strict=False):
+        cls, _ = unify_class(raw)
+        if cls == "other" and str(raw).strip().lower() != "other" and not keep_other:
+            continue
+        out.append(Detection(box=tuple(float(v) for v in box), score=float(score), cls=cls))
+    return out
 
 
 class ScriptedDetector:
@@ -93,4 +117,4 @@ def build_detector(cfg: dict, scripted: dict[int, list[Detection]] | None = None
     if d["backend"] == "scripted" or scripted is not None:
         return ScriptedDetector(scripted or {})
     return RFDETRDetector(d["size"], d["threshold"], d.get("weights"), d.get("class_names"),
-                          d.get("segmentation", False))
+                          d.get("segmentation", False), d.get("keep_other", False))

@@ -28,7 +28,8 @@ def test_write_coco_is_valid_and_keeps_ratio(tmp_path):
         ann = tmp_path / split / "_annotations.coco.json"
         assert ann.exists()
         coco = COCO(str(ann))
-        assert len(coco.getCatIds()) == len(CAT_ID)
+        assert len(coco.getCatIds()) == len(CAT_ID) + 1          # + RF-DETR's unannotated parent, id 0
+        assert not coco.getAnnIds(catIds=[0])
         for img_id in coco.getImgIds():
             for a in coco.loadAnns(coco.getAnnIds(imgIds=img_id)):
                 assert a["bbox"][2] > 0 and a["bbox"][3] > 0  # positive w/h

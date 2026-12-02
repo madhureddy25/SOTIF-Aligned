@@ -29,9 +29,13 @@ from ..config import ontology
 from ..mining.runner import load_log
 from ..schemas import Detection
 
-# Fixed, contiguous COCO categories = the unified driving ontology (id 1..N; 0 reserved).
-CATEGORIES = [{"id": i + 1, "name": c} for i, c in enumerate(ontology()["classes"])]
+# Fixed, contiguous COCO categories = the unified driving ontology (id 1..N). Written files follow the Roboflow export
+# layout RF-DETR is built around: id 0 is an unannotated parent category, so the fine-tuned checkpoint's class index
+# lines up with the category id on both old (no remap) and new (remapped, parent dropped) rfdetr versions.
+SUPERCATEGORY = "road-objects"
+CATEGORIES = [{"id": i + 1, "name": c, "supercategory": SUPERCATEGORY} for i, c in enumerate(ontology()["classes"])]
 CAT_ID = {c["name"]: c["id"] for c in CATEGORIES}
+COCO_CATEGORIES = [{"id": 0, "name": SUPERCATEGORY, "supercategory": "none"}, *CATEGORIES]
 
 
 @dataclass
@@ -165,7 +169,7 @@ def write_coco(plan: ManifestPlan, frame_images: dict[tuple[str, int], np.ndarra
                                     "iscrowd": 0})
                 ann_id += 1
             img_id += 1
-        coco = {"images": images, "annotations": annotations, "categories": CATEGORIES}
+        coco = {"images": images, "annotations": annotations, "categories": COCO_CATEGORIES}
         (sd / "_annotations.coco.json").write_text(json.dumps(coco))
         summary["splits"][split] = {"images": len(images), "annotations": len(annotations)}
     # RF-DETR expects a test split too; reuse valid as a placeholder so training does not error

@@ -184,11 +184,11 @@ src/sotif_miner/
   vlm/         Ollama / vLLM / Claude / scripted backends · prompts
   diagnosis/   deterministic attribution · critic · 4-step agent
   taxonomy/    clustering · naming · Area 2/3
-  remediation/ COCO manifest · fine-tune wrapper
-  eval/        mining · bootstrap CIs · closed-loop
+  remediation/ COCO manifest · fine-tune wrapper · CODA2022 data prep
+  eval/        mining · bootstrap CIs · closed-loop · CODA scoring
   report.py    self-contained HTML deliverable
-  cli.py       mine · diagnose · taxonomy · train-stage1 · report · export-manifest · finetune · eval-closed-loop
-tests/         73 CPU tests (gpu/network tests opt-in)
+  cli.py       mine · diagnose · taxonomy · train-stage1 · report · export-manifest · finetune · eval-closed-loop · coda-prepare · coda-eval · coda-compare
+tests/         161 CPU tests (gpu/network tests opt-in)
 ```
 
 ---

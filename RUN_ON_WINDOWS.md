@@ -349,11 +349,38 @@ sotif-miner export-manifest --mine-run runs\nexar_v4 --taxonomy runs\taxonomy --
 sotif-miner finetune --dataset datasets\cotrain_v1 --out checkpoints\ft_v1 --size nano --epochs 20 --batch-size 2 --grad-accum 8
 
 # 3) re-mine the SAME held-out clips with the fine-tuned detector
-#    (make configs\ft.yaml = nexar.yaml but detector.weights: "checkpoints\ft_v1\...best.pth",
-#     detector.class_names: [the ontology class list])
+#    (make configs\ft.yaml = nexar.yaml but detector.weights: "checkpoints\ft_v1\...best.pth";
+#     leave detector.class_names unset: the checkpoint reports its own class names)
 sotif-miner nexar --root D:\data\nexar --split train --skip 100 --limit 100 --config configs\ft.yaml --out runs\nexar_heldout_ft
 
 # 4) paired before/after comparison with CIs + anti-forgetting gate
 sotif-miner eval-closed-loop --before runs\nexar_heldout --after runs\nexar_heldout_ft --root D:\data\nexar --out-metrics runs\closed_loop.json
 ```
-For the REAL (labelled) version: download CODA, point export-manifest at it (CODA adapter), then steps 2–4 identical.
+For the labelled version, see the next section (CODA).
+
+## Phase 4 with CODA labels — does fine-tuning really improve detection?
+Fine-tunes RF-DETR on **CODA2022 val** (4,884 images, 29 categories, every box flagged corner case or not) plus
+2,000 Nexar *replay* frames (labelled by the current detector, so ordinary cars and pedestrians are not forgotten;
+held-out clips are never used), then scores base and fine-tuned on the **untouched CODA2022 test** set (43
+categories, 14 never seen in training). One command, unattended, resumable (finished steps are skipped):
+```
+cd D:\work\sotif-miner
+conda activate sotif
+powershell -ExecutionPolicy Bypass -File D:\work\SOTIF-Aligned\scripts\phase4_coda.ps1
+```
+Steps it runs (same commands work by hand):
+```
+sotif-miner coda-prepare --coda-val D:\data\CODA2022-val --out datasets\coda_ft --replay-run runs\nexar_v4 --heldout runs\nexar_heldout --replay-frames 2000
+sotif-miner coda-eval --coda-test D:\data\CODA2022-test --seen-from D:\data\CODA2022-val --size small --out runs\coda_eval\base_small.json
+sotif-miner coda-eval --coda-test D:\data\CODA2022-test --seen-from D:\data\CODA2022-val --size medium --out runs\coda_eval\base_medium.json
+sotif-miner finetune --dataset datasets\coda_ft --out checkpoints\coda_small --size small --epochs 15 --batch-size 2 --grad-accum 8
+sotif-miner coda-eval --coda-test D:\data\CODA2022-test --seen-from D:\data\CODA2022-val --size small --weights <best .pth printed by finetune> --out runs\coda_eval\ft_small.json
+sotif-miner coda-compare --coda-test D:\data\CODA2022-test --seen-from D:\data\CODA2022-val --base runs\coda_eval\base_small.json --tuned runs\coda_eval\ft_small.json --out runs\coda_eval\compare_small.json
+```
+What it reports: class-agnostic **recall** (a box with IoU >= 0.5 at the pipeline's 0.25 threshold, whatever class it
+was given) on all objects, corner-case objects, the 14 unseen categories and night images, each with a paired
+bootstrap 95% CI for the change; COCO AR@100 / AP; and mAP on the everyday classes both models name the same way
+(a forgetting check). Base vs fine-tuned use the **same size** (small); base medium is the detector Stage 1 uses
+today, shown for reference. `datasets\coda_ft` hard-links the CODA images (no extra disk on the same drive).
+Quick smoke test first (a few minutes): add `--max-images 200` to a `coda-eval` command.
+If small runs out of GPU memory: `-Size nano` (or `--resolution 448` on `finetune`).
