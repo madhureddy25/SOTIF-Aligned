@@ -366,8 +366,11 @@ categories, 14 never seen in training). One command, unattended, resumable (fini
 ```
 cd D:\work\sotif-miner
 conda activate sotif
-powershell -ExecutionPolicy Bypass -File D:\work\SOTIF-Aligned\scripts\phase4_coda.ps1
+Set-ExecutionPolicy -Scope Process Bypass
+& D:\work\SOTIF-Aligned\scripts\phase4_coda.ps1
 ```
+(Run it with `&` in the same window: a new `powershell -File` window loads your profile, which can switch conda back
+to base, and then `sotif-miner` is "not recognized".)
 Steps it runs (same commands work by hand):
 ```
 sotif-miner coda-prepare --coda-val D:\data\CODA2022-val --out datasets\coda_ft --replay-run runs\nexar_v4 --heldout runs\nexar_heldout --replay-frames 2000
