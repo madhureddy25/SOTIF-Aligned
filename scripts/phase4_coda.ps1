@@ -51,6 +51,10 @@ if (-not $SkipMediumBaseline -and $Size -ne "medium" -and -not (Test-Path "$ev\b
 function BestCkpt { Get-ChildItem $ck -Recurse -Filter "checkpoint_best_total.pth" -ErrorAction SilentlyContinue | Select-Object -First 1 }
 $best = BestCkpt
 if (-not $best) {
+    python -c "import pytorch_lightning" 2>$null
+    if ($LASTEXITCODE -ne 0) {
+        throw "fine-tuning needs RF-DETR's training extras: see 'Fine-tuning dependencies' in RUN_ON_WINDOWS.md, then re-run this script (finished steps are skipped)"
+    }
     Step "3/5 fine-tune RF-DETR-$Size ($Epochs epochs; hours)" { sotif-miner finetune --dataset $ds --out $ck --size $Size --epochs $Epochs --batch-size $BatchSize --grad-accum $GradAccum }
     $best = BestCkpt
     if (-not $best) { $best = Get-ChildItem $ck -Recurse -Filter *.pth | Where-Object { $_.Name -like "*best*" } | Select-Object -First 1 }

@@ -371,6 +371,16 @@ Set-ExecutionPolicy -Scope Process Bypass
 ```
 (Run it with `&` in the same window: a new `powershell -File` window loads your profile, which can switch conda back
 to base, and then `sotif-miner` is "not recognized".)
+Fine-tuning dependencies (once): RF-DETR's training extras (pytorch_lightning etc.), pinned to the rfdetr version you
+already have so pip does not swap it, then check that torch still sees the GPU:
+```
+$v = (pip show rfdetr | Select-String '^Version').ToString().Split()[-1]
+pip install "rfdetr[train,loggers]==$v"
+python -c "import torch, pytorch_lightning; print(torch.__version__, torch.cuda.is_available())"
+```
+If that prints `False` (pip replaced the CUDA build of torch), reinstall it as in the setup section:
+`pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128`.
+
 Steps it runs (same commands work by hand):
 ```
 sotif-miner coda-prepare --coda-val D:\data\CODA2022-val --out datasets\coda_ft --replay-run runs\nexar_v4 --heldout runs\nexar_heldout --replay-frames 2000
