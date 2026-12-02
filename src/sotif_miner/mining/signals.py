@@ -224,8 +224,10 @@ def rarity_signal(step_emb: np.ndarray, corpus: np.ndarray | None, step_s: float
     return np.clip((dists - med) / (4 * mad), 0, 1)
 
 
-ROAD_USERS = {"car", "truck", "bus", "motorcycle", "bicycle", "person", "train"}
-VRU = {"person", "bicycle", "motorcycle"}
+# Class names as the detector reports them: the unified ontology (configs/ontology.yaml), e.g. COCO "person" ->
+# "pedestrian". "person" is kept only for logs written by external trackers that skip the mapping.
+ROAD_USERS = {"car", "truck", "bus", "motorcycle", "bicycle", "pedestrian", "rider", "autorickshaw", "animal", "person"}
+VRU = {"pedestrian", "rider", "bicycle", "motorcycle", "animal", "person"}
 
 
 def _lead_series(hist: list[FrameRecord], w: int, h: int) -> tuple[int | None, list[tuple[float, float, float]]]:
