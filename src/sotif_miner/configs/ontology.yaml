@@ -56,16 +56,40 @@ maps:
     train: other
     vehicle fallback: other
     animal: animal
-  coda:   # CODA corner-case categories collapse to the nearest unified class
+  coda:   # CODA2022 categories -> unified class. Unlisted CODA names become "other" (an unknown obstacle);
+          # `sotif-miner coda-prepare` prints and saves the mapping it actually applied (class_map.json).
     pedestrian: pedestrian
     cyclist: rider
+    rider: rider
+    bicycle: bicycle
+    motorcycle: motorcycle
+    moped: motorcycle
+    scooter: motorcycle
     car: car
+    van: car
+    suv: car
     truck: truck
+    trailer: truck
+    construction_vehicle: truck
+    machinery: truck
+    recreational_vehicle: truck
     bus: bus
     tricycle: autorickshaw
     dog: animal
+    cat: animal
+    bird: animal
+    horse: animal
+    cow: animal
     animal: animal
+    traffic_light: traffic_light
+    traffic_sign: traffic_sign
+    warning_sign: traffic_sign
     traffic_cone: debris
     barrier: debris
-    misc: debris
+    bollard: debris
+    warning_triangle: debris
+    concrete_block: debris
+    stone: debris
+    plastic_bag: debris
     debris: debris
+    misc: debris

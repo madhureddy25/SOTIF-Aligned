@@ -53,5 +53,20 @@ def map_class(dataset: str, name: str) -> str:
     return onto["maps"].get(dataset, {}).get(name.lower(), "other")
 
 
+def unify_class(name: str) -> tuple[str, bool]:
+    """Any detector / dataset class name -> (unified class, known?). Unified names pass through; COCO, then CODA
+    names are mapped (spaces and underscores interchangeable). Unknown names give ("other", False)."""
+    onto = ontology()
+    n = str(name).strip().lower()
+    if n in onto["classes"]:
+        return n, True
+    for ds in ("coco", "coda"):
+        m = onto["maps"].get(ds, {})
+        for k in (n, n.replace("_", " "), n.replace(" ", "_")):
+            if k in m:
+                return m[k], True
+    return "other", False
+
+
 def is_vru(cls: str) -> bool:
     return cls in ontology()["vru"]

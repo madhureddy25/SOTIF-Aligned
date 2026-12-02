@@ -24,8 +24,18 @@ def finetune(dataset_dir: str | Path, out_dir: str | Path, size: str = "nano", e
         kw["resolution"] = resolution
     model.train(**kw)
     out = Path(out_dir)
-    ckpts = sorted(out.glob("**/*.pth"))
-    best = next((c for c in ckpts if "best" in c.name.lower()), ckpts[-1] if ckpts else None)
+    best = pick_checkpoint(out)
     if best is None:
         raise RuntimeError(f"training produced no checkpoint under {out}")
     return best
+
+
+def pick_checkpoint(out_dir: str | Path) -> Path | None:
+    """rfdetr writes checkpoint_best_total / _ema / _regular and per-epoch files: prefer best_total, then any best,
+    then the newest."""
+    ckpts = sorted(Path(out_dir).glob("**/*.pth"))
+    for key in ("best_total", "best"):
+        hit = [c for c in ckpts if key in c.name.lower()]
+        if hit:
+            return hit[0]
+    return max(ckpts, key=lambda c: c.stat().st_mtime) if ckpts else None

@@ -232,8 +232,10 @@ Each fix is a separate commit with the evidence in its message.
 
 ## Honestly not done (clearly scoped)
 
-- **Phase 4 run:** the closed-loop machinery is built and tested, but a real *detection-accuracy* gain
-  needs box labels Nexar lacks (CODA or BDD). The label-free path runs today and proves the mechanics.
+- **Phase 4 run:** the CODA tooling is built and tested (`coda-prepare`, `coda-eval`, `coda-compare`,
+  `scripts\phase4_coda.ps1`): fine-tune on CODA2022 val + Nexar replay frames, score base vs fine-tuned on the
+  untouched CODA2022 test set (corner-case and 14 unseen categories, paired bootstrap CIs). Results pending the
+  GPU run; then re-mine the held-out Nexar clips with the fine-tuned detector.
 - **Human review of false alarms:** clip markers and absolute levels are ruled out as their cause (#11),
   and diagnosis cannot separate them from events (#12). Label ~30 false-alarm windows by eye (real close
   call / normal driving) to estimate label noise in Nexar's normal clips.
