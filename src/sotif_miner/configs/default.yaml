@@ -44,6 +44,10 @@ evidence:
   roi_pad: 0.35
   roi_upscale_min: 384
   frame_max_side: 768
+stage1:
+  gbm: hgb                 # learned Stage-1 booster: hgb (scikit-learn, CPU) | xgboost
+  device: cuda             # xgboost only: cuda (GPU) | cpu
+
 diagnosis:
   optical_stress_high: 0.5
   max_repairs: 1

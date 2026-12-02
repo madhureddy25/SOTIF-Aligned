@@ -51,6 +51,10 @@ nearly in half and raise the video discarded from 62% to 77%. The price: warning
 | Video discarded | 0.67 [0.65, 0.69] | 0.63 [0.61, 0.66] | 0.60 [0.58, 0.63] | **0.75** [0.73, 0.77] |
 | Step-level AUC (5-fold CV) | 0.855 | 0.851 | 0.850 | **0.917** |
 
+A GPU-trained XGBoost Stage 1 with one extra cue chosen by an automatic keep/discard loop (`z.edge_close_vehicles`,
+large vehicles right beside the car) is equivalent on the same held-out clips - recall 0.93, 2.39 false windows/min,
+73% discarded - and trains ~18x faster ([journal](docs/WHAT_WE_DID.md) #15).
+
 **Finding: Stage 1 was feature-limited, not data-limited.** 6.5× more data and two bug fixes
 ([journal](docs/WHAT_WE_DID.md) #6–#8) all stayed on one trade-off curve (AUC ≈ 0.85): earlier warnings
 or fewer false windows, never both. A new *kind* of signal moved the curve itself (#9): on held-out clips,

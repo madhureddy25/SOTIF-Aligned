@@ -31,8 +31,9 @@ viz = ["fiftyone>=1.0"]
 mcap = ["mcap-ros2-support>=0.5"]
 eval = ["pycocotools>=2.0.7"]
 review = ["imageio-ffmpeg>=0.5"]
-dev = ["pytest>=8", "ruff>=0.5", "openai>=1.40", "httpx>=0.27", "anthropic>=0.70", "pycocotools>=2.0.7", "imageio-ffmpeg>=0.5"]
-all = ["sotif-miner[detect,trackers,vllm,ollama,claude,embed,cluster,eval,review]"]
+xgboost = ["xgboost>=2.0"]
+dev = ["pytest>=8", "ruff>=0.5", "openai>=1.40", "httpx>=0.27", "anthropic>=0.70", "pycocotools>=2.0.7", "imageio-ffmpeg>=0.5", "xgboost>=2.0"]
+all = ["sotif-miner[detect,trackers,vllm,ollama,claude,embed,cluster,eval,review,xgboost]"]
 
 [project.scripts]
 sotif-miner = "sotif_miner.cli:app"
