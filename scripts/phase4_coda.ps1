@@ -3,7 +3,10 @@
 #
 #   cd D:\work\sotif-miner
 #   conda activate sotif
-#   powershell -ExecutionPolicy Bypass -File D:\work\SOTIF-Aligned\scripts\phase4_coda.ps1
+#   Set-ExecutionPolicy -Scope Process Bypass
+#   & D:\work\SOTIF-Aligned\scripts\phase4_coda.ps1
+# (runs in the current window, so the sotif env stays active; a new `powershell -File` window loads your
+#  profile, which can switch conda back to base)
 #
 # Outputs: datasets\coda_ft (training data), checkpoints\coda_<size> (fine-tuned weights),
 #          runs\coda_eval\*.json (metrics) and runs\coda_eval\compare_<size>.json (the answer).
@@ -26,6 +29,9 @@ function Step($name, [scriptblock]$cmd) {
     & $cmd
     if ($LASTEXITCODE -ne 0) { throw "step failed: $name (exit $LASTEXITCODE)" }
     Write-Host ("    {0} done in {1:N0} min" -f $name, ((Get-Date) - $t0).TotalMinutes)
+}
+if (-not (Get-Command sotif-miner -ErrorAction SilentlyContinue)) {
+    throw "sotif-miner not found: run 'conda activate sotif' in this window, then start the script with & (see the header)"
 }
 foreach ($p in @($CodaVal, $CodaTest, $ReplayRun)) { if (-not (Test-Path $p)) { throw "not found: $p (run from D:\work\sotif-miner)" } }
 New-Item -ItemType Directory -Force runs\coda_eval | Out-Null
