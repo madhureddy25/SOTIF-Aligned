@@ -111,3 +111,20 @@ def test_old_models_still_predict_on_new_features():
     assert len(p) == 80 and old.n_features == design_matrix(recs[0]["features"], cfg, old.offsets, LEGACY_NAMES).shape[1]
     full = fit(recs, cfg)
     assert full.names == NAMES and full.n_features > old.n_features
+
+
+def test_road_user_sets_use_the_detectors_class_names():
+    """Regression: the cues listed COCO's "person", but the detector reports unified names ("pedestrian"), so
+    pedestrians were invisible to every lead / cut-in / VRU cue. Every road user the mapping can produce must count."""
+    from sotif_miner.config import map_class, ontology
+    from sotif_miner.mining.signals import ROAD_USERS, VRU
+
+    produced = {map_class("coco", n) for n in ("person", "bicycle", "car", "motorcycle", "bus", "truck", "dog")}
+    assert produced - {"other"} <= ROAD_USERS
+    assert set(ontology()["vru"]) <= VRU
+    assert map_class("coco", "person") in VRU
+
+
+def test_pedestrian_ahead_counts_as_vru_near():
+    near = _scene(_frames(lambda i: (300.0, 150.0, 340.0, 330.0), cls="pedestrian"))[0]
+    assert near["x.vru_near"] > 0.4

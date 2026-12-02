@@ -206,6 +206,17 @@ This is the part that makes the results credible — we did not paper over anyth
     demonstrated one. XGBoost + cue is equivalent on held-out clips to the scikit-learn headline model (recall 0.92,
     2.27 false windows/min, 0.74 discarded) and ~18x faster to train, so it becomes the working model.
 
+16. **Pedestrians were invisible to the interaction cues.** Reading the detector code while planning Phase 4
+    showed it reports unified ontology names (COCO "person" -> "pedestrian"), while the cues' road-user and VRU sets
+    listed "person" - a name the detector never emits. Since #9, pedestrians never counted as a lead, a cut-in, an
+    approaching road user or a nearby VRU (hence x.vru_near at AUC 0.503); the tests passed because they built tracks
+    named "person". Fixed by using the ontology names, with tests that tie both sets to the class mapping (they fail
+    on the old sets). Re-featured, retrained (XGBoost, GPU) and re-checked on the 200 held-out clips: x.vru_near
+    0.503 -> 0.535; CV AUC 0.920 -> 0.920; held-out recall 0.93 -> 0.93, early recall 0.75 -> 0.79, median lead
+    2.76 -> 2.94 s, false windows 2.39 -> 2.34/min, discarded 0.733 -> 0.736 - all within the CIs. Small because
+    pedestrians are rare in Nexar near-misses, but a pipeline blind to pedestrians would be a real flaw elsewhere;
+    the fixed model is the working model.
+
 Each fix is a separate commit with the evidence in its message.
 
 ---
