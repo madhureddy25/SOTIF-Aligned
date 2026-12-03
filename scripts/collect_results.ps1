@@ -32,7 +32,13 @@ $items = @(
     @{ src = "nexar_heldout_v6_drop\diagnosis_summary.json"; dst = "diagnosis\false_alarm_summary.json" },
     @{ src = "taxonomy_v6\clusters.md";                  dst = "taxonomy\clusters.md" },
     @{ src = "taxonomy_v6\clusters.json";                dst = "taxonomy\clusters.json" },
-    @{ src = "taxonomy_v6\assignments.json";             dst = "taxonomy\assignments.json" }
+    @{ src = "taxonomy_v6\assignments.json";             dst = "taxonomy\assignments.json" },
+    # Phase 4: CODA2022 test metrics (not the *_predictions.json caches)
+    @{ src = "coda_eval\base_small.json";                dst = "metrics\coda\" },
+    @{ src = "coda_eval\base_medium.json";               dst = "metrics\coda\" },
+    @{ src = "coda_eval\ft_small.json";                  dst = "metrics\coda\" },
+    @{ src = "coda_eval\compare_*.json";                 dst = "metrics\coda\" },
+    @{ src = "heldout_ft*_ci.json";                      dst = "metrics\heldout\" }
 )
 
 $copied = 0; $bytes = 0

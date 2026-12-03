@@ -133,12 +133,15 @@ def nexar(root: Path = typer.Option(..., help="Nexar dataset root, e.g. D:\\data
           config: Path | None = typer.Option(None, help="Override YAML"),
           stride: int = typer.Option(3, help="Process every Nth frame"),
           limit: int = typer.Option(0, help="Clips per label (0 = all)"),
-          skip: int = typer.Option(0, help="Skip the first N clips per label (mine a disjoint held-out slice)")):
+          skip: int = typer.Option(0, help="Skip the first N clips per label (mine a disjoint held-out slice)"),
+          detector_weights: str | None = typer.Option(None, help="Fine-tuned RF-DETR checkpoint (.pth)"),
+          detector_size: str | None = typer.Option(None, help="RF-DETR size matching the weights (nano|small|...)")):
     """Mine Nexar clips and score against near-miss ground truth (resumable)."""
     from .datasets.nexar import load_nexar
     from .perception.detector import build_detector
 
-    cfg = load_config(config)
+    det_over = {k: v for k, v in (("weights", detector_weights), ("size", detector_size)) if v}
+    cfg = load_config(config, {"detector": det_over} if det_over else None)
     out = out or Path(f"runs/nexar_{split}")
     clips = []
     for lab in ("positive", "negative"):
