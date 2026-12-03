@@ -397,3 +397,17 @@ bootstrap 95% CI for the change; COCO AR@100 / AP; and mAP on the everyday class
 today, shown for reference. `datasets\coda_ft` hard-links the CODA images (no extra disk on the same drive).
 Quick smoke test first (a few minutes): add `--max-images 200` to a `coda-eval` command.
 If small runs out of GPU memory: `-Size nano` (or `--resolution 448` on `finetune`).
+Result on your GPU (journal #17): 15 epochs in 4.3 h; corner-case recall 0.343 -> 0.815, all objects 0.581 -> 0.806.
+
+## Phase 4, part 2 — does the fine-tuned detector improve Nexar mining?
+Re-mines Nexar with the CODA-fine-tuned detector, retrains Stage 1 on the new tracks with the working recipe
+(XGBoost, drop markers) and scores the same 200 held-out clips next to `runs\heldout_v8_xgb_ci.json`. Held-out first
+(~2 h, with a quick look using the current model), then the 1,300 training clips (~12-16 h). Resumable.
+```
+cd D:\work\sotif-miner
+conda activate sotif
+Set-ExecutionPolicy -Scope Process Bypass
+& D:\work\SOTIF-Aligned\scripts\phase4_nexar.ps1
+```
+`-HeldoutOnly` stops after the quick look. By hand, mining with a fine-tuned checkpoint is
+`sotif-miner nexar ... --detector-weights checkpoints\coda_small\checkpoint_best_total.pth --detector-size small`.

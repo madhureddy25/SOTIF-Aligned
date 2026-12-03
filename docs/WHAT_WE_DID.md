@@ -217,6 +217,35 @@ This is the part that makes the results credible — we did not paper over anyth
     pedestrians are rare in Nexar near-misses, but a pipeline blind to pedestrians would be a real flaw elsewhere;
     the fixed model is the working model.
 
+17. **Phase 4: fine-tuning on CODA labels makes the detector find corner cases (detection, not yet mining).**
+    RF-DETR-small was fine-tuned for 15 epochs (4.3 h on the RTX 3050, batch 2 x 8 accumulation) on CODA2022 val
+    (85% of its 4,884 images; categories mapped onto the pipeline's classes, unmapped ones as "other") plus 2,000
+    Nexar replay frames pseudo-labelled by the medium detector (held-out clips excluded). Best epoch picked on the
+    15% validation split. Scored on the **untouched CODA2022 test set** (4,884 images, 39,345 boxes) against the
+    same-size base model; recall = share of objects hit by a box with IoU >= 0.5 at the pipeline's 0.25 threshold,
+    class-agnostic; 95% CIs from a paired bootstrap over images:
+
+    | objects | n | base small | fine-tuned | change [95% CI] |
+    |---|---|---|---|---|
+    | all | 39,345 | 0.581 | 0.806 | +0.225 [+0.217, +0.234] |
+    | corner case | 16,199 | 0.343 | **0.815** | +0.472 [+0.459, +0.486] |
+    | ordinary | 23,146 | 0.748 | 0.800 | +0.052 [+0.048, +0.057] |
+    | night | 6,580 | 0.545 | 0.826 | +0.281 [+0.258, +0.303] |
+    | 14 categories never in training | 320 | 0.309 | 0.672 | +0.362 [+0.271, +0.441] |
+
+    COCO AP (all scores): 0.334 -> 0.549 overall, 0.176 -> 0.529 on corner cases, 0.027 -> 0.092 on unseen
+    categories; mAP on the six everyday classes both models name alike 0.300 -> 0.440, so ordinary road users
+    improved too (no forgetting inside CODA). The fine-tuned small also beats the medium model Stage 1 uses today
+    (all 0.597 -> 0.806, corner case 0.347 -> 0.815) while emitting fewer boxes (321k vs 406k on the test set).
+    What this does and does not show: (a) much of the corner-case gain is the closed-world gap closing - COCO has no
+    class for cones, barriers, debris or most CODA obstacles, so the base model rarely boxes them; (b) CODA val and
+    test come from the same sources and labelling protocol, so part of the gain is domain and annotation-style
+    adaptation; (c) the unseen-category gain (+0.36, CI excludes zero, but only 320 boxes) is the best evidence that
+    the learned "other obstacle" class generalises beyond the labelled categories; (d) recall@0.25 ignores false
+    positives - AP, which counts them, rose as well, but forgetting on general scenes (COCO val2017) is not measured
+    yet. Whether better detection improves near-miss mining on Nexar is a separate question, tested next (#18) by
+    re-mining Nexar and retraining Stage 1 on the new tracks.
+
 Each fix is a separate commit with the evidence in its message.
 
 ---
@@ -232,10 +261,11 @@ Each fix is a separate commit with the evidence in its message.
 
 ## Honestly not done (clearly scoped)
 
-- **Phase 4 run:** the CODA tooling is built and tested (`coda-prepare`, `coda-eval`, `coda-compare`,
-  `scripts\phase4_coda.ps1`): fine-tune on CODA2022 val + Nexar replay frames, score base vs fine-tuned on the
-  untouched CODA2022 test set (corner-case and 14 unseen categories, paired bootstrap CIs). Results pending the
-  GPU run; then re-mine the held-out Nexar clips with the fine-tuned detector.
+- **Phase 4, Nexar impact:** the CODA fine-tune is done and measured (#17). Whether it improves near-miss
+  *mining* needs Nexar re-mined with it and Stage 1 retrained on the new tracks (`scripts\phase4_nexar.ps1`,
+  ~15 h). Not yet separated: fine-tuning vs. the smaller model size on Nexar (CODA shows the fine-tuned small
+  beats base medium, so a re-mine with base small is the remaining control). Forgetting on general scenes
+  (COCO val2017) is not measured.
 - **Human review of false alarms:** clip markers and absolute levels are ruled out as their cause (#11),
   and diagnosis cannot separate them from events (#12). Label ~30 false-alarm windows by eye (real close
   call / normal driving) to estimate label noise in Nexar's normal clips.
