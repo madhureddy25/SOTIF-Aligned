@@ -38,7 +38,7 @@ $items = @(
     @{ src = "coda_eval\base_medium.json";               dst = "metrics\coda\" },
     @{ src = "coda_eval\ft_small.json";                  dst = "metrics\coda\" },
     @{ src = "coda_eval\compare_*.json";                 dst = "metrics\coda\" },
-    @{ src = "heldout_ft*_ci.json";                      dst = "metrics\heldout\" }
+    @{ src = "closed_loop_*.json";                       dst = "metrics\closed_loop\" }
 )
 
 $copied = 0; $bytes = 0
