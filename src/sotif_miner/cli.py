@@ -576,7 +576,10 @@ def eval_closed_loop(before: Path = typer.Option(..., help="Held-out run mined w
         lo, hi = m["delta_ci95"]
         typer.echo(f"  {k:<30} {m['before']:>7.3f} {m['after']:>7.3f} {m['delta']:>+8.3f}  "
                    f"[{lo:+.3f}, {hi:+.3f}]  {m['change']}")
-    typer.echo(f"\nRecall improved: {v['recall_improved']}   Anti-forgetting OK: {v['anti_forgetting_ok']}")
+    r = res["recall"]
+    recall_word = "lower" if r["delta_ci95"][1] < 0 else "higher" if r["delta_ci95"][0] > 0 else "unchanged"
+    typer.echo(f"\nRecall {recall_word} (paired CI {r['delta_ci95'][0]:+.3f}, {r['delta_ci95'][1]:+.3f})   "
+               f"False windows within +{v['epsilon_fa']}/min (anti-forgetting): {v['anti_forgetting_ok']}")
 
 
 @app.command("cards-report")
