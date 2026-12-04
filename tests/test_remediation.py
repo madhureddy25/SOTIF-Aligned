@@ -87,6 +87,8 @@ def test_compare_reports_deltas_and_verdict():
     assert res["negative_windows_per_minute"]["delta"] < 0
     assert res["_verdict"]["anti_forgetting_ok"] is True
     assert "delta_ci95" in res["recall"]
+    assert res["negative_windows_per_minute"]["change"] == "down"           # CI of the paired change below zero
+    assert {"early_recall_before_alert", "median_lead_time_s"} <= set(res)
 
 
 def test_compare_flags_forgetting():

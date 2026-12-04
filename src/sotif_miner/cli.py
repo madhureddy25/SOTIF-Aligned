@@ -567,8 +567,15 @@ def eval_closed_loop(before: Path = typer.Option(..., help="Held-out run mined w
     res = compare(rb, ra, n_boot=bootstrap)
     if out_metrics:
         out_metrics.write_text(json.dumps(res, indent=2))
-    typer.echo(json.dumps(res["_verdict"], indent=2))
     v = res["_verdict"]
+    typer.echo(f"Paired bootstrap over {v['n_clips']} clips ({bootstrap} draws): {before.name} -> {after.name}")
+    typer.echo(f"  {'metric':<30} {'before':>7} {'after':>7} {'change':>8}  95% CI of change    verdict")
+    for k, m in res.items():
+        if k.startswith("_") or m.get("before") is None or m.get("after") is None:
+            continue
+        lo, hi = m["delta_ci95"]
+        typer.echo(f"  {k:<30} {m['before']:>7.3f} {m['after']:>7.3f} {m['delta']:>+8.3f}  "
+                   f"[{lo:+.3f}, {hi:+.3f}]  {m['change']}")
     typer.echo(f"\nRecall improved: {v['recall_improved']}   Anti-forgetting OK: {v['anti_forgetting_ok']}")
 
 
