@@ -413,15 +413,17 @@ Set-ExecutionPolicy -Scope Process Bypass
 `sotif-miner nexar ... --detector-weights checkpoints\coda_small\checkpoint_best_total.pth --detector-size small`.
 
 ## Phase 4 control — fine-tuning or the smaller model?
-Part 2 changed two things at once (base medium -> CODA-fine-tuned small). This re-mines the same clips with the
-**un-tuned** RF-DETR-small (same steps, runs named `runs\nexar_basesmall`, `runs\nexar_heldout_basesmall`), then runs
-two paired comparisons over the 200 held-out clips: base small -> fine-tuned small (the fine-tuning effect) and
-v8 base medium -> base small (the size effect). ~18 h, unattended, resumable:
+Part 2 changed two things at once (base medium -> CODA-fine-tuned small). This mines the 200 held-out clips with
+the **un-tuned** RF-DETR-small (~2 h, `runs\nexar_heldout_basesmall`), scores them with the v8 Stage-1 model, and runs
+two paired comparisons in which only the detector differs: base small -> fine-tuned small (the fine-tuning effect)
+and base medium -> base small (the size effect). Unattended, resumable:
 ```
 cd D:\work\sotif-miner
 conda activate sotif
 Set-ExecutionPolicy -Scope Process Bypass
 & D:\work\SOTIF-Aligned\scripts\phase4_control.ps1
 ```
-Needs `runs\nexar_heldout_v8` and `runs\nexar_heldout_ft_scored` from part 2. `-CompareOnly` re-runs only the two
-comparisons (`runs\closed_loop_finetune_effect.json`, `runs\closed_loop_size_effect.json`).
+Needs `runs\nexar_heldout_v8` and `runs\nexar_heldout_ft_oldmodel` from part 2. Stage 1 is not retrained per
+detector (#18 showed that retraining did not change the pattern); `-Full` adds the 1,300 training clips and a
+retrain (~18 h). `-CompareOnly` re-runs only the comparisons (`runs\closed_loop_finetune_effect.json`,
+`runs\closed_loop_size_effect.json`).

@@ -290,8 +290,8 @@ Each fix is a separate commit with the evidence in its message.
 ## Honestly not done (clearly scoped)
 
 - **Phase 4, open controls:** the Nexar re-mine is done (#18). Not yet separated: fine-tuning vs. the smaller
-  model size on Nexar (a re-mine with base small, ~18 h, is the remaining control:
-  `scripts/phase4_control.ps1`). Forgetting on general scenes
+  model size on Nexar (a ~2 h held-out re-mine with base small, scored by the v8 model, is the
+  remaining control: `scripts/phase4_control.ps1`). Forgetting on general scenes
   (COCO val2017) is not measured.
 - **Human review of false alarms:** clip markers and absolute levels are ruled out as their cause (#11),
   and diagnosis cannot separate them from events (#12). Label ~30 false-alarm windows by eye (real close
