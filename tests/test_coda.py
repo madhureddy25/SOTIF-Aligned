@@ -184,3 +184,13 @@ def test_finetune_picks_best_total_checkpoint(tmp_path):
         (tmp_path / n).write_bytes(b"")
     assert pick_checkpoint(tmp_path).name == "checkpoint_best_total.pth"
     assert pick_checkpoint(tmp_path / "none") is None
+
+
+def test_detector_size_override_alone_keeps_base_weights():
+    # phase4_control.ps1 mines with `--detector-size small` and no weights: the un-tuned COCO model of that size
+    from sotif_miner.config import load_config
+
+    cfg = load_config(None, {"detector": {"size": "small"}})
+    assert cfg["detector"]["size"] == "small"
+    assert cfg["detector"]["backend"] == "rfdetr"
+    assert not cfg["detector"].get("weights")

@@ -188,7 +188,7 @@ src/sotif_miner/
   eval/        mining · bootstrap CIs · closed-loop · CODA scoring
   report.py    self-contained HTML deliverable
   cli.py       mine · diagnose · taxonomy · train-stage1 · report · export-manifest · finetune · eval-closed-loop · coda-prepare · coda-eval · coda-compare
-tests/         161 CPU tests (gpu/network tests opt-in)
+tests/         163 CPU tests (gpu/network tests opt-in)
 ```
 
 ---
