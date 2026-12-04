@@ -33,7 +33,8 @@ def compare(before: list[ClipResult], after: list[ClipResult], n_boot: int = 200
     if not b:
         raise ValueError("no overlapping clips between the before and after runs")
     mb, ma = evaluate_train(b), evaluate_train(a)
-    keys = ["recall", "negative_windows_per_minute", "compression"]
+    keys = ["recall", "early_recall_before_alert", "median_lead_time_s", "negative_windows_per_minute",
+            "compression"]
     point = {k: {"before": mb.get(k), "after": ma.get(k),
                  "delta": (ma.get(k) or 0) - (mb.get(k) or 0)} for k in keys}
 
@@ -49,7 +50,9 @@ def compare(before: list[ClipResult], after: list[ClipResult], n_boot: int = 200
             draws[k].append((da.get(k) or 0) - (db.get(k) or 0))
     for k in keys:
         arr = np.array(draws[k])
-        point[k]["delta_ci95"] = [float(np.quantile(arr, 0.025)), float(np.quantile(arr, 0.975))]
+        lo, hi = float(np.quantile(arr, 0.025)), float(np.quantile(arr, 0.975))
+        point[k]["delta_ci95"] = [lo, hi]
+        point[k]["change"] = "up" if lo > 0 else "down" if hi < 0 else "no clear change"
 
     fa_delta = point["negative_windows_per_minute"]["delta"]
     recall_delta = point["recall"]["delta"]
