@@ -263,9 +263,16 @@ This is the part that makes the results credible — we did not paper over anyth
     The v8 model applied unchanged to the new tracks gave the same pattern (2.15 false windows/min, 0.75 discarded,
     2.51 s lead), so the change comes from the tracks, not the retraining. Reading: cleaner detections (fewer
     spurious and flickering boxes) remove false alarms, and the alerts that remain fire later, so the operating
-    point slid along the curve rather than the whole curve moving. Not separated: fine-tuning vs. the smaller model
-    (medium -> small), and the per-run CIs above overlap on every metric; the paired bootstrap over the same clips
-    (`eval-closed-loop`) is the deciding test.
+    point slid along the curve rather than the whole curve moving. The per-run CIs above overlap, so the deciding
+    test is the paired bootstrap over the same 200 clips (`eval-closed-loop`, 2,000 draws), change [95% CI]:
+    recall +0.00 [-0.03, +0.03] (unchanged); early recall -0.04 [-0.10, +0.02] (no clear change); median lead
+    -0.47 s [-0.94, -0.02] (**shorter**); false windows -0.47/min [-0.72, -0.20] (**fewer, -20%**); video
+    discarded +0.028 [+0.015, +0.042] (**more**). Verdict: a real trade, not a free gain - the same near-misses
+    are found with a fifth fewer false windows and ~3% more video discarded, but alerts fire about half a second
+    later. For triage (the miner's job: cut review load at fixed recall) that is an improvement; for anticipation
+    it is a regression. Not separated: fine-tuning vs. the smaller model (medium -> small); a base-small re-mine
+    is the control. CODA (#17) says the detection gain is from fine-tuning; whether the lead-time loss is too is
+    open.
 
 Each fix is a separate commit with the evidence in its message.
 
