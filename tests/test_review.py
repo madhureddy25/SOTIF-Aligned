@@ -138,6 +138,9 @@ def test_audit_end_to_end_flags_an_unreliable_judge(tmp_path):
     audit(run, other, n_near_miss=4, n_unflagged=4, n_frames=4)        # new judge: re-judged, clips reused
     rows = list(csv.DictReader((run / "review_judge.csv").open()))
     assert {row["reviewer"] for row in rows} == {"vlm:bigger"} and len(rows) == 14
+    kept = list(csv.DictReader((run / "review_judge_vlm_scripted.csv").open()))   # earlier judge kept aside
+    assert {row["reviewer"] for row in kept} == {"vlm:scripted"} and len(kept) == 14
+    assert (run / "false_alarm_audit_bigger.json").exists() and (run / "false_alarm_audit_scripted.json").exists()
 
 
 def _rater(sens_k, n_near, fp_k, n_unfl, fl_k, n_fl, lane_k):
@@ -165,3 +168,20 @@ def test_audit_decision_reliable_paths():
 def test_corrected_prevalence():
     assert abs(corrected_prevalence(0.25, 0.9, 0.06) - (0.25 - 0.06) / 0.84) < 1e-12
     assert corrected_prevalence(0.05, 0.9, 0.1) == 0.0
+
+
+def test_judge_stops_on_a_broken_backend_and_retries_errors(tmp_path):
+    from sotif_miner.vlm.scripted import ScriptedBackend
+
+    run = _run(tmp_path)
+    build_review(run, 4, 4)
+    broken = ScriptedBackend(lambda prompt, schema, n: "not json")
+    with pytest.raises(RuntimeError, match="in a row"):
+        judge_review(run, broken, n_frames=3, max_errors=3)
+    ok = ScriptedBackend(lambda prompt, schema, n: json.dumps(
+        {"verdict": "normal", "reason": "x", "causes": [], "confidence": 0.5}))
+    out = judge_review(run, ok, n_frames=3)                         # error rows are judged again
+    s = score_review([out], run / "review_key.json")
+    r = next(iter(s["raters"].values()))
+    assert r["answered"] == 14
+    assert sum(a["verdicts"]["normal"]["k"] for a in r["arms"].values()) == 14

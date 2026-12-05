@@ -25,7 +25,7 @@ finetune = ["rfdetr[train,loggers]>=1.3"]   # fine-tuning RF-DETR (pytorch_light
 trackers = ["trackers>=2.0"]
 vllm = ["openai>=1.40"]
 ollama = ["httpx>=0.27"]
-claude = ["anthropic>=0.70"]
+claude = ["anthropic>=2.14"]          # Claude as the VLM judge (no GPU)
 embed = ["transformers>=4.45", "torch>=2.2", "sentence-transformers>=3.0"]
 cluster = ["umap-learn>=0.5"]
 viz = ["fiftyone>=1.0"]
@@ -33,7 +33,7 @@ mcap = ["mcap-ros2-support>=0.5"]
 eval = ["pycocotools>=2.0.7"]
 review = ["imageio-ffmpeg>=0.5"]
 xgboost = ["xgboost>=2.0"]
-dev = ["pytest>=8", "ruff>=0.5", "openai>=1.40", "httpx>=0.27", "anthropic>=0.70", "pycocotools>=2.0.7", "imageio-ffmpeg>=0.5", "xgboost>=2.0"]
+dev = ["pytest>=8", "ruff>=0.5", "openai>=1.40", "httpx>=0.27", "anthropic>=2.14", "pycocotools>=2.0.7", "imageio-ffmpeg>=0.5", "xgboost>=2.0"]
 all = ["sotif-miner[detect,trackers,vllm,ollama,claude,embed,cluster,eval,review,xgboost]"]
 
 [project.scripts]

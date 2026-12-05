@@ -985,6 +985,8 @@ def audit_false_alarms(run: Path = typer.Option(..., help="Rescored held-out run
                        near_miss: int = typer.Option(50, help="Labelled near-miss windows (judge sensitivity)"),
                        unflagged: int = typer.Option(50, help="Unflagged normal windows (base rate)"),
                        frames: int = typer.Option(10, help="Frames per clip for the judge"),
+                       vlm: str | None = typer.Option(None, help="Judge backend: ollama | vllm | claude (no GPU)"),
+                       model: str | None = typer.Option(None, help="Judge model for that backend"),
                        rebuild: bool = typer.Option(False, help="Re-cut clips and restart the judge from scratch")):
     """Step 1, fully automatic: are the false alarms real close calls? Cut clips, blind VLM judge, score, decide."""
     from .eval.review import audit
@@ -994,7 +996,13 @@ def audit_false_alarms(run: Path = typer.Option(..., help="Rescored held-out run
         if n % 25 == 0 or n == t:
             typer.echo(f"  {n}/{t}")
 
-    r = audit(run, build_backend(load_config(config)), near_miss, unflagged, n_frames=frames, rebuild=rebuild,
+    over: dict = {}
+    if vlm:
+        over["backend"] = vlm
+    if model:
+        over[vlm or load_config(config)["vlm"]["backend"]] = {"model": model}
+    r = audit(run, build_backend(load_config(config, {"vlm": over} if over else None)), near_miss, unflagged,
+              n_frames=frames, rebuild=rebuild,
               progress=prog)
     sens, fpr, fl = r["judge_sensitivity"], r["judge_false_close_call_rate"], r["flagged_close_call_observed"]
     typer.echo("items: " + ", ".join(f"{k} {v}" for k, v in r["items"].items()) + f"   judge: {r['judge']}")

@@ -73,8 +73,9 @@ remediation:
   lookalikes_per_cluster: 50
   forgetting_epsilon_ap: 0.5
 vlm:
-  backend: ollama          # ollama (local GPU) | vllm (OpenAI-compatible server)
+  backend: ollama          # ollama (local GPU) | vllm (OpenAI-compatible server) | claude (Anthropic API, no GPU)
   ollama: {base_url: "http://localhost:11434", model: "qwen3-vl:4b-instruct", num_ctx: 8192, timeout_s: 600}
   vllm: {base_url: "http://localhost:8000/v1", model: "Qwen/Qwen3-VL-8B-Instruct", disable_thinking: true}
+  claude: {model: "claude-opus-5-5", effort: "medium", max_tokens: 16000, fallbacks: true}  # ant auth login / ANTHROPIC_API_KEY
   max_tokens: 2048
   image_max_side: 768      # long side of every image sent to the VLM

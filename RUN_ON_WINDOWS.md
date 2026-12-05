@@ -255,6 +255,18 @@ sotif-miner audit-false-alarms --run runs\nexar_heldout_v6_drop --config configs
 ```
 Result: `runs\nexar_heldout_v6_drop\false_alarm_audit.json`.
 
+**Without a GPU: Claude as the judge.** The local 4B/8B judges failed the near-miss check (journal #14). The same
+audit can use Claude through the Anthropic API instead: same clips, same blind prompt, same pass/fail rule
+(>= 70 % of labelled near-misses recognised). It sends the sampled frames to the API (paid, roughly $10-25 for
+236 clips at 16 frames) and keeps the earlier judge's verdicts as `review_judge_<judge>.csv`.
+```
+pip install -e ".[claude,review]"
+ant auth login                # or: $env:ANTHROPIC_API_KEY = "<your key from console.anthropic.com>"
+sotif-miner audit-false-alarms --run runs\nexar_heldout_v6_drop --vlm claude --frames 16
+```
+Resumable; it stops after 5 failed requests in a row and prints the API's error. Result:
+`false_alarm_audit_claude_claude-opus-5-5.json` (and `false_alarm_audit.json`).
+
 ### Optional: human review of the same clips
 Three arms on real video, shuffled and blinded: every window the model fired on the held-out normal clips
 (false alarms), random windows of the same normal clips it did NOT fire on (base rate), and windows around the

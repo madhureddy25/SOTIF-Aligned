@@ -18,4 +18,10 @@ def build_backend(cfg: dict) -> VLMBackend:
         o = v["vllm"]
         return OpenAICompatBackend(o["model"], o["base_url"], disable_thinking=o.get("disable_thinking", True),
                                    max_tokens=v.get("max_tokens", 2048), max_side=v.get("image_max_side", 768))
-    raise ValueError(f"unknown vlm backend '{kind}' (use ollama or vllm; tests use ScriptedBackend)")
+    if kind == "claude":
+        from .anthropic_backend import AnthropicBackend
+
+        o = v.get("claude", {})
+        return AnthropicBackend(o.get("model", "claude-opus-5-5"), o.get("effort", "medium"),
+                                o.get("max_tokens", 16000), v.get("image_max_side", 768), o.get("fallbacks", True))
+    raise ValueError(f"unknown vlm backend '{kind}' (use ollama, vllm or claude; tests use ScriptedBackend)")

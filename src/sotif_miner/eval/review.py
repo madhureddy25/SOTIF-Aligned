@@ -202,13 +202,16 @@ def sample_frames(clip: Path, n: int) -> list:
         cap.release()
 
 
-def judge_review(run: Path, backend, n_frames: int = 10, out_csv: Path | None = None, progress=None) -> Path:
+def judge_review(run: Path, backend, n_frames: int = 10, out_csv: Path | None = None, progress=None,
+                 max_errors: int = 5) -> Path:
     """Blind VLM verdict per review item (resumable). Writes a CSV in the same format as the human export."""
     key = json.loads((run / "review_key.json").read_text())
     out_csv = out_csv or run / "review_judge.csv"  # fixed name: model names contain ':' (invalid on Windows)
     done = set()
-    if out_csv.exists():
-        done = {r["item"] for r in csv.DictReader(out_csv.open(encoding="utf-8"))}
+    if out_csv.exists():  # items that ended in a judge error are judged again (a later row overrides it)
+        done = {r["item"] for r in csv.DictReader(out_csv.open(encoding="utf-8"))
+                if not (r.get("note") or "").startswith("judge error")}
+    streak = 0
     new = not out_csv.exists()
     with out_csv.open("a", newline="", encoding="utf-8") as fh:
         w = csv.writer(fh)
@@ -229,8 +232,13 @@ def judge_review(run: Path, backend, n_frames: int = 10, out_csv: Path | None = 
                 j = backend.generate(frames, prompt, Judgement, system=JUDGE_SYSTEM)
                 w.writerow([item, j.verdict, ";".join(j.causes), j.reason, f"vlm:{backend.name}",
                             f"{j.confidence:.2f}"])
+                streak = 0
             except Exception as e:  # noqa: BLE001 - one bad item must not stop the run
                 w.writerow([item, "cant_tell", "", f"judge error: {e}", f"vlm:{backend.name}", 0.0])
+                streak += 1
+                if streak >= max_errors:  # a broken backend (credentials, network, rejected request): stop
+                    fh.flush()
+                    raise RuntimeError(f"judge failed on {streak} items in a row; last error: {e}") from e
             fh.flush()
             if progress:
                 progress(n, len(items))
@@ -415,14 +423,22 @@ def audit(run: Path, backend, n_near_miss: int = 50, n_unflagged: int = 50, seed
         build_review(run, n_near_miss, n_unflagged, seed, progress=progress)
         (run / "review_judge.csv").unlink(missing_ok=True)
     prev = run / "review_judge.csv"
-    if prev.exists():  # a different judge model (e.g. the 8B retry) restarts the judging, not the clip cutting
+    if prev.exists():  # a different judge restarts the judging, not the clip cutting; its verdicts are kept aside
         names = {r.get("reviewer") for r in csv.DictReader(prev.open(encoding="utf-8"))}
         if names - {f"vlm:{getattr(backend, 'name', 'vlm')}"}:
-            prev.unlink()
+            old = next(iter(sorted(n for n in names if n)), "previous")
+            prev.replace(run / f"review_judge_{_safe(old)}.csv")
     judge_csv = judge_review(run, backend, n_frames, progress=progress)
     scores = score_review([judge_csv], run / "review_key.json")
     rater = next(iter(scores["raters"].values()))
     result = {"items": scores["items"], "judge": getattr(backend, "name", "vlm"), "scores": rater,
               **audit_decision(rater)}
-    (run / "false_alarm_audit.json").write_text(json.dumps(result, indent=2, default=float))
+    text = json.dumps(result, indent=2, default=float)
+    (run / "false_alarm_audit.json").write_text(text)
+    (run / f"false_alarm_audit_{_safe(result['judge'])}.json").write_text(text)  # one per judge, kept
     return result
+
+
+def _safe(name: str) -> str:
+    """File-name-safe judge name (model names contain ':' and '/', invalid on Windows)."""
+    return "".join(c if c.isalnum() or c in "-_." else "_" for c in name)

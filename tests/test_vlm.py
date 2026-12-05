@@ -114,3 +114,61 @@ def test_scripted_failure_raises_after_retry():
     with pytest.raises(VLMError):
         be.generate([], "x", SceneAudit)
     assert be.stats.failures == 1
+
+
+# ------------------------------------------------------------------ Claude (Anthropic API) backend, no network
+class _FakeAnthropic:
+    """Records the request; answers with one text block (or a refusal)."""
+
+    def __init__(self, text="", stop_reason="end_turn"):
+        from types import SimpleNamespace as NS
+
+        self.calls = []
+        outer = self
+
+        class _M:
+            def create(self, **kw):
+                outer.calls.append(kw)
+                return NS(stop_reason=stop_reason, stop_details=NS(category="test"),
+                          content=[NS(type="thinking", thinking=""), NS(type="text", text=text)])
+
+        self.messages = _M()
+        self.beta = NS(messages=_M())
+
+
+def test_claude_backend_structured_output_and_images():
+    import json as _json
+
+    from sotif_miner.eval.review import Judgement
+    from sotif_miner.vlm.anthropic_backend import AnthropicBackend, strict_schema
+    from sotif_miner.vlm.base import inline_schema
+
+    js = strict_schema(inline_schema(Judgement))
+    assert js["additionalProperties"] is False and set(js["required"]) == set(js["properties"])
+    assert "minimum" not in js["properties"]["confidence"] and "default" not in js["properties"]["causes"]
+
+    fake = _FakeAnthropic(_json.dumps({"verdict": "close_call", "other_road_user": "car", "reason": "cut in",
+                                       "causes": ["cut_in"], "confidence": 0.8}))
+    b = AnthropicBackend(client=fake)
+    img = np.zeros((720, 1280, 3), np.uint8)
+    j = b.generate([img, img], "judge", Judgement, system="sys")
+    assert j.verdict == "close_call" and b.name == "claude:claude-opus-5-5"
+    kw = fake.calls[0]
+    assert kw["model"] == "claude-opus-5-5" and kw["system"] == "sys" and kw["fallbacks"] == "default"
+    assert kw["output_config"]["format"]["type"] == "json_schema" and kw["output_config"]["effort"] == "medium"
+    blocks = kw["messages"][0]["content"]
+    assert [x["type"] for x in blocks] == ["image", "image", "text"]
+    assert blocks[0]["source"]["media_type"] == "image/jpeg"
+
+
+def test_claude_backend_refusal_is_an_error_and_factory_builds_it():
+    from sotif_miner.config import load_config
+    from sotif_miner.eval.review import Judgement
+    from sotif_miner.vlm.anthropic_backend import AnthropicBackend
+    from sotif_miner.vlm.base import VLMError
+
+    b = AnthropicBackend(client=_FakeAnthropic(stop_reason="refusal"), fallbacks=False)
+    with pytest.raises(VLMError):
+        b.generate([np.zeros((10, 10, 3), np.uint8)], "judge", Judgement)
+    cfg = load_config(None, {"vlm": {"backend": "claude"}})
+    assert cfg["vlm"]["claude"]["model"] == "claude-opus-5-5"
