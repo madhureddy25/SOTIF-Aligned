@@ -7,6 +7,9 @@ Small outputs of the full Nexar run that back the numbers in the main README, co
 | Folder | Contents |
 |---|---|
 | `models/` | Stage-1 models (scikit-learn, load with `joblib`). **`stage1_model_drop.joblib` is the recommended model** (interaction cues, no clip-marker inputs; held-out recall 0.92, 2.3 false windows/min). Also: the full-feature model, the legacy-feature ablation and the original 200-clip model. |
+| `models/*_xgb.joblib` | Phase 4 Stage-1 models (XGBoost, drop markers), one per detector: `v8_medium` (base RF-DETR-medium tracks; held-out recall 0.93, 2.3 false windows/min), `base_small` (un-tuned RF-DETR-small; 0.96, 2.1) and `ft_small` (CODA-fine-tuned small; 0.93, 1.9). Use each only on tracks mined with its own detector. |
+| `metrics/coda/` | CODA2022 test scores for base small / base medium / fine-tuned small, and the paired base-vs-fine-tuned comparison (journal #17). |
+| `metrics/closed_loop/` | Paired held-out comparisons between detectors on Nexar (journal #18, #19). |
 | `metrics/cv/` | 5-fold cross-validated metrics with bootstrap CIs, per experiment (`_legacy`, `_drop`, `_zonly`, `_drop_zonly`). |
 | `metrics/heldout/` | Held-out and test metrics with 95% CIs (`heldout_*_ci.json`, `big_heldout_ci.json` = 1,100 clips). |
 | `metrics/confound_v6.json` | Pooled vs. within-clip / scene- / traffic-matched AUC per feature. |
