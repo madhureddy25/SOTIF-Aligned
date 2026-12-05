@@ -1,0 +1,126 @@
+{
+  "a": "rfdetr-medium",
+  "b": "rfdetr-small-ft",
+  "images": 4884,
+  "op_threshold": 0.25,
+  "subsets": {
+    "all": {
+      "n": 39345,
+      "recall_a": 0.5973,
+      "recall_b": 0.8063,
+      "diff": 0.209,
+      "ci95": [
+        0.2007,
+        0.2179
+      ],
+      "verdict": "better"
+    },
+    "corner_case": {
+      "n": 16199,
+      "recall_a": 0.3472,
+      "recall_b": 0.8151,
+      "diff": 0.4678,
+      "ci95": [
+        0.4542,
+        0.4817
+      ],
+      "verdict": "better"
+    },
+    "ordinary": {
+      "n": 23146,
+      "recall_a": 0.7723,
+      "recall_b": 0.8001,
+      "diff": 0.0279,
+      "ci95": [
+        0.0231,
+        0.0331
+      ],
+      "verdict": "better"
+    },
+    "night": {
+      "n": 6580,
+      "recall_a": 0.5527,
+      "recall_b": 0.8264,
+      "diff": 0.2737,
+      "ci95": [
+        0.2508,
+        0.2972
+      ],
+      "verdict": "better"
+    },
+    "unseen_categories": {
+      "n": 320,
+      "recall_a": 0.2844,
+      "recall_b": 0.6719,
+      "diff": 0.3875,
+      "ci95": [
+        0.2968,
+        0.4637
+      ],
+      "verdict": "better"
+    },
+    "seen_categories": {
+      "n": 39025,
+      "recall_a": 0.5998,
+      "recall_b": 0.8074,
+      "diff": 0.2075,
+      "ci95": [
+        0.1992,
+        0.2166
+      ],
+      "verdict": "better"
+    }
+  },
+  "coco_base": {
+    "all": {
+      "AP": 0.3464,
+      "AP50": 0.5418,
+      "AR100": 0.4898,
+      "n_gt": 39345
+    },
+    "corner_case": {
+      "AP": 0.1727,
+      "AP50": 0.2529,
+      "AR100": 0.3763,
+      "n_gt": 16199
+    },
+    "unseen_categories": {
+      "AP": 0.0359,
+      "AP50": 0.0445,
+      "AR100": 0.4931,
+      "n_gt": 320
+    },
+    "shared_classes_mAP": {
+      "AP": 0.3179,
+      "AP50": 0.4831,
+      "AR100": 0.5611,
+      "n_gt": 26440
+    }
+  },
+  "coco_tuned": {
+    "all": {
+      "AP": 0.5488,
+      "AP50": 0.8075,
+      "AR100": 0.6318,
+      "n_gt": 39345
+    },
+    "corner_case": {
+      "AP": 0.5288,
+      "AP50": 0.7878,
+      "AR100": 0.6454,
+      "n_gt": 16199
+    },
+    "unseen_categories": {
+      "AP": 0.0924,
+      "AP50": 0.1966,
+      "AR100": 0.6113,
+      "n_gt": 320
+    },
+    "shared_classes_mAP": {
+      "AP": 0.4399,
+      "AP50": 0.648,
+      "AR100": 0.6059,
+      "n_gt": 26440
+    }
+  }
+}

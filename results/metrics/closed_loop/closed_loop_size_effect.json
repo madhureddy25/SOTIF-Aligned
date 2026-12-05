@@ -1,0 +1,59 @@
+{
+  "recall": {
+    "before": 0.93,
+    "after": 0.96,
+    "delta": 0.029999999999999916,
+    "delta_ci95": [
+      -0.010752688172043001,
+      0.07619047619047614
+    ],
+    "change": "no clear change"
+  },
+  "early_recall_before_alert": {
+    "before": 0.79,
+    "after": 0.82,
+    "delta": 0.029999999999999916,
+    "delta_ci95": [
+      -0.032617654085045425,
+      0.09577041866849674
+    ],
+    "change": "no clear change"
+  },
+  "median_lead_time_s": {
+    "before": 2.9391372549019614,
+    "after": 2.8608852459016383,
+    "delta": -0.07825200900032314,
+    "delta_ci95": [
+      -0.6566282436553246,
+      0.31252786885246064
+    ],
+    "change": "no clear change"
+  },
+  "negative_windows_per_minute": {
+    "before": 2.3357493010137347,
+    "after": 2.0688062935197746,
+    "delta": -0.26694300749396005,
+    "delta_ci95": [
+      -0.5506115452343718,
+      0.017445792371821173
+    ],
+    "change": "no clear change"
+  },
+  "compression": {
+    "before": 0.7357196882363966,
+    "after": 0.7398841837600276,
+    "delta": 0.004164495523631073,
+    "delta_ci95": [
+      -0.0094815792130255,
+      0.01727846473220216
+    ],
+    "change": "no clear change"
+  },
+  "_verdict": {
+    "n_clips": 200,
+    "recall_improved": true,
+    "anti_forgetting_ok": true,
+    "epsilon_fa": 0.5,
+    "summary": "recall 0.93 -> 0.96 (+0.03); false windows/min 2.34 -> 2.07 (-0.27); compression 0.74 -> 0.74"
+  }
+}

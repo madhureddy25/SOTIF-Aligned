@@ -1,0 +1,289 @@
+{
+  "detector": "rfdetr-small-ft",
+  "images": 4884,
+  "op_threshold": 0.25,
+  "recall@op": {
+    "all": {
+      "recall": 0.8063,
+      "n": 39345
+    },
+    "corner_case": {
+      "recall": 0.8151,
+      "n": 16199
+    },
+    "ordinary": {
+      "recall": 0.8001,
+      "n": 23146
+    },
+    "night": {
+      "recall": 0.8264,
+      "n": 6580
+    },
+    "unseen_categories": {
+      "recall": 0.6719,
+      "n": 320
+    },
+    "seen_categories": {
+      "recall": 0.8074,
+      "n": 39025
+    }
+  },
+  "coco": {
+    "all": {
+      "AP": 0.5488,
+      "AP50": 0.8075,
+      "AR100": 0.6318,
+      "n_gt": 39345
+    },
+    "corner_case": {
+      "AP": 0.5288,
+      "AP50": 0.7878,
+      "AR100": 0.6454,
+      "n_gt": 16199
+    },
+    "unseen_categories": {
+      "AP": 0.0924,
+      "AP50": 0.1966,
+      "AR100": 0.6113,
+      "n_gt": 320
+    },
+    "shared_classes_mAP": {
+      "AP": 0.4399,
+      "AP50": 0.648,
+      "AR100": 0.6059,
+      "n_gt": 26440
+    }
+  },
+  "per_category_recall@op": {
+    "car": {
+      "recall": 0.852,
+      "n": 14961,
+      "unseen": false
+    },
+    "pedestrian": {
+      "recall": 0.6808,
+      "n": 4780,
+      "unseen": false
+    },
+    "traffic_cone": {
+      "recall": 0.8396,
+      "n": 4720,
+      "unseen": false
+    },
+    "construction_vehicle": {
+      "recall": 0.9572,
+      "n": 2824,
+      "unseen": false
+    },
+    "truck": {
+      "recall": 0.8134,
+      "n": 2631,
+      "unseen": false
+    },
+    "cyclist": {
+      "recall": 0.7304,
+      "n": 2018,
+      "unseen": false
+    },
+    "barrier": {
+      "recall": 0.7131,
+      "n": 1506,
+      "unseen": false
+    },
+    "bollard": {
+      "recall": 0.6424,
+      "n": 1443,
+      "unseen": false
+    },
+    "misc": {
+      "recall": 0.8595,
+      "n": 740,
+      "unseen": false
+    },
+    "bus": {
+      "recall": 0.7924,
+      "n": 737,
+      "unseen": false
+    },
+    "tricycle": {
+      "recall": 0.7954,
+      "n": 699,
+      "unseen": false
+    },
+    "traffic_sign": {
+      "recall": 0.8093,
+      "n": 367,
+      "unseen": false
+    },
+    "moped": {
+      "recall": 0.8047,
+      "n": 343,
+      "unseen": false
+    },
+    "dog": {
+      "recall": 0.8839,
+      "n": 310,
+      "unseen": false
+    },
+    "dustbin": {
+      "recall": 0.7222,
+      "n": 162,
+      "unseen": false
+    },
+    "bicycle": {
+      "recall": 0.5948,
+      "n": 116,
+      "unseen": false
+    },
+    "tire": {
+      "recall": 0.7407,
+      "n": 108,
+      "unseen": true
+    },
+    "stone": {
+      "recall": 0.5521,
+      "n": 96,
+      "unseen": false
+    },
+    "debris": {
+      "recall": 0.4842,
+      "n": 95,
+      "unseen": false
+    },
+    "cart": {
+      "recall": 0.7766,
+      "n": 94,
+      "unseen": false
+    },
+    "concrete_block": {
+      "recall": 0.663,
+      "n": 92,
+      "unseen": false
+    },
+    "traffic_light": {
+      "recall": 0.6286,
+      "n": 70,
+      "unseen": false
+    },
+    "plastic_bag": {
+      "recall": 0.5714,
+      "n": 70,
+      "unseen": false
+    },
+    "garbage": {
+      "recall": 0.6957,
+      "n": 69,
+      "unseen": false
+    },
+    "carton": {
+      "recall": 0.5556,
+      "n": 54,
+      "unseen": true
+    },
+    "chair": {
+      "recall": 0.4902,
+      "n": 51,
+      "unseen": true
+    },
+    "cat": {
+      "recall": 0.8077,
+      "n": 26,
+      "unseen": true
+    },
+    "recreational_vehicle": {
+      "recall": 1.0,
+      "n": 22,
+      "unseen": true
+    },
+    "stroller": {
+      "recall": 0.8333,
+      "n": 18,
+      "unseen": false
+    },
+    "garbage_bag": {
+      "recall": 0.6111,
+      "n": 18,
+      "unseen": true
+    },
+    "traffic_island": {
+      "recall": 0.2667,
+      "n": 15,
+      "unseen": false
+    },
+    "motorcycle": {
+      "recall": 0.8571,
+      "n": 14,
+      "unseen": false
+    },
+    "suitcace": {
+      "recall": 0.6923,
+      "n": 13,
+      "unseen": false
+    },
+    "basket": {
+      "recall": 0.5385,
+      "n": 13,
+      "unseen": true
+    },
+    "sentry_box": {
+      "recall": 0.4167,
+      "n": 12,
+      "unseen": false
+    },
+    "warning_sign": {
+      "recall": 0.9091,
+      "n": 11,
+      "unseen": true
+    },
+    "machinery": {
+      "recall": 0.7,
+      "n": 10,
+      "unseen": false
+    },
+    "cardboard": {
+      "recall": 1.0,
+      "n": 6,
+      "unseen": true
+    },
+    "traffic_box": {
+      "recall": 0.0,
+      "n": 4,
+      "unseen": true
+    },
+    "phone_booth": {
+      "recall": 0.0,
+      "n": 2,
+      "unseen": true
+    },
+    "wheelchair": {
+      "recall": 1.0,
+      "n": 2,
+      "unseen": true
+    },
+    "trailer": {
+      "recall": 0.5,
+      "n": 2,
+      "unseen": true
+    },
+    "tram": {
+      "recall": 0.0,
+      "n": 1,
+      "unseen": true
+    }
+  },
+  "predicted_classes": {
+    "car": 19148,
+    "debris": 11392,
+    "truck": 6294,
+    "pedestrian": 5891,
+    "rider": 2566,
+    "autorickshaw": 864,
+    "bus": 829,
+    "motorcycle": 766,
+    "traffic_sign": 531,
+    "other": 483,
+    "animal": 312,
+    "bicycle": 188,
+    "traffic_light": 70
+  }
+}

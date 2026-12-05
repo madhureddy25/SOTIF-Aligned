@@ -1,0 +1,49 @@
+{
+  "recall": {
+    "value": 0.9307692307692308,
+    "ci95": [
+      0.9100896863598451,
+      0.9502368479519171
+    ]
+  },
+  "early_recall_before_alert": {
+    "value": 0.7369230769230769,
+    "ci95": [
+      0.7027428724456164,
+      0.7687402811004784
+    ]
+  },
+  "median_lead_time_s": {
+    "value": 2.6402631578947364,
+    "ci95": [
+      2.5500000000000007,
+      2.7266885245901626
+    ]
+  },
+  "negative_windows_per_minute": {
+    "value": 2.0309693214610687,
+    "ci95": [
+      1.9087753779362224,
+      2.144277533192909
+    ]
+  },
+  "compression": {
+    "value": 0.7527410443331651,
+    "ci95": [
+      0.7444482976907248,
+      0.7613147585859277
+    ]
+  },
+  "_meta": {
+    "kind": "cross_validated_out_of_fold",
+    "threshold": 0.6,
+    "folds": 5,
+    "n_clips": 1300,
+    "step_auc": 0.9203705158997209,
+    "causal": false,
+    "n_features": 27,
+    "dropped": "markers",
+    "raw_levels": true,
+    "gbm": "xgboost"
+  }
+}
