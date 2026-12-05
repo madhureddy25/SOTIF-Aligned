@@ -18,6 +18,13 @@ $items = @(
     @{ src = "nexar_v6\stage1_model.joblib";             dst = "models\stage1_model_full.joblib" },
     @{ src = "nexar_v6\stage1_model_legacy.joblib";      dst = "models\stage1_model_legacy_features.joblib" },
     @{ src = "baseline_200\stage1_model.joblib";         dst = "models\stage1_model_200clips.joblib" },
+    # XGBoost models (drop markers, v8 recipe), one per detector: use each only on tracks mined with that detector
+    @{ src = "nexar_v8\stage1_model_drop_xgb.joblib";       dst = "models\stage1_model_v8_medium_xgb.joblib" },
+    @{ src = "nexar_basesmall\stage1_model_drop_xgb.joblib"; dst = "models\stage1_model_base_small_xgb.joblib" },
+    @{ src = "nexar_ft\stage1_model_drop_xgb.joblib";       dst = "models\stage1_model_ft_small_xgb.joblib" },
+    @{ src = "nexar_v8\stage1_cv_metrics_drop_xgb.json";       dst = "metrics\cv\stage1_cv_metrics_v8_medium_xgb.json" },
+    @{ src = "nexar_basesmall\stage1_cv_metrics_drop_xgb.json"; dst = "metrics\cv\stage1_cv_metrics_base_small_xgb.json" },
+    @{ src = "nexar_ft\stage1_cv_metrics_drop_xgb.json";       dst = "metrics\cv\stage1_cv_metrics_ft_small_xgb.json" },
     # cross-validated metrics (1,300 clips) and experiments
     @{ src = "nexar_v6\stage1_cv_metrics*.json";         dst = "metrics\cv\" },
     @{ src = "baseline_200\stage1_cv_metrics.json";      dst = "metrics\cv\stage1_cv_metrics_200clips.json" },
@@ -38,7 +45,7 @@ $items = @(
     @{ src = "coda_eval\base_medium.json";               dst = "metrics\coda\" },
     @{ src = "coda_eval\ft_small.json";                  dst = "metrics\coda\" },
     @{ src = "coda_eval\compare_*.json";                 dst = "metrics\coda\" },
-    @{ src = "closed_loop_*.json";                       dst = "metrics\closed_loop\" }
+    @{ src = "closed_loop*.json";                        dst = "metrics\closed_loop\" }
 )
 
 $copied = 0; $bytes = 0
