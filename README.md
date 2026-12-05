@@ -104,7 +104,7 @@ frame; the expensive vision-language reasoning runs **only** on verified anomaly
 | ② Evidence | Keyframes + zoomed ROI crops + telemetry | OpenCV · CLAHE | ✅ |
 | ③ Diagnosis | Describe + attribute root cause, critic-checked | Qwen3-VL (local) · deterministic rules | ✅ 99.97% valid JSON (3,360 calls) |
 | ④ Taxonomy | Cluster into ranked SOTIF-tagged failure modes | UMAP/PCA · HDBSCAN | ✅ 56 modes from 856 events |
-| ⑤ Remediation | Co-training manifest → fine-tune → prove gains | COCO export · RF-DETR train | ⚙️ machinery built (label-free + CODA-ready) |
+| ⑤ Remediation | Co-training manifest → fine-tune → prove gains | COCO export · RF-DETR train | ✅ CODA corner-case recall 0.34→0.82; Nexar mining: no clear gain (journal #17–#19) |
 
 ---
 

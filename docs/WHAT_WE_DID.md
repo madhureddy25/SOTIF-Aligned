@@ -246,7 +246,8 @@ This is the part that makes the results credible — we did not paper over anyth
     yet. Whether better detection improves near-miss mining on Nexar is a separate question, tested next (#18) by
     re-mining Nexar and retraining Stage 1 on the new tracks.
 
-18. **Phase 4 on Nexar: the fine-tuned detector cuts false windows ~20% at the same recall, but warns later.**
+18. **Phase 4 on Nexar: the fine-tuned detector cuts false windows ~20% at the same recall, but warns later**
+    **(about half of that is the smaller model, not fine-tuning - see #19).**
     All 1,500 clips were re-mined with the CODA-fine-tuned RF-DETR-small (~18 h), Stage 1 was retrained on the new
     tracks with the v8 recipe (XGBoost, drop markers, same features, threshold picked by the same recall >= 0.9
     rule on 5-fold CV: 0.6), and the same 200 held-out clips were scored once. CV AUC 0.920 -> 0.923.
@@ -270,9 +271,31 @@ This is the part that makes the results credible — we did not paper over anyth
     discarded +0.028 [+0.015, +0.042] (**more**). Verdict: a real trade, not a free gain - the same near-misses
     are found with a fifth fewer false windows and ~3% more video discarded, but alerts fire about half a second
     later. For triage (the miner's job: cut review load at fixed recall) that is an improvement; for anticipation
-    it is a regression. Not separated: fine-tuning vs. the smaller model (medium -> small); a base-small re-mine
-    is the control. CODA (#17) says the detection gain is from fine-tuning; whether the lead-time loss is too is
-    open.
+    it is a regression. Not separated here: fine-tuning vs. the smaller model (medium -> small); see #19.
+
+19. **Control: on Nexar mining, CODA fine-tuning adds little beyond switching to the small model.**
+    All 1,500 clips were re-mined with the *un-tuned* RF-DETR-small, Stage 1 retrained with the same recipe (CV AUC
+    0.921, threshold 0.6 by the same rule; v8 0.920, fine-tuned 0.923) and the 200 held-out clips scored once.
+    Paired bootstrap over the same 200 clips (2,000 draws), change [95% CI]:
+
+    | change | size: base medium -> base small | fine-tuning: base small -> fine-tuned small |
+    |---|---|---|
+    | recall | +0.03 [-0.01, +0.08] | -0.03 [-0.08, +0.01] |
+    | early recall (before alert) | +0.03 [-0.03, +0.10] | -0.07 [-0.14, +0.00] |
+    | median lead time | -0.08 s [-0.66, +0.31] | -0.40 s [-0.86, +0.12] |
+    | false windows / min | -0.27 [-0.55, +0.02] | -0.20 [-0.47, +0.06] |
+    | video discarded | +0.004 [-0.009, +0.017] | **+0.024** [+0.010, +0.039] |
+
+    Base small on held-out: recall 0.96 [0.92, 0.99], early recall 0.82, lead 2.86 s, 2.07 false windows/min,
+    0.740 discarded - no worse than v8's medium on any metric. Reading: the -20% false windows of #18 splits
+    roughly evenly between the size change and fine-tuning, and neither half is clear on its own; the only clear
+    fine-tuning effect is +2.4 points of video discarded. The later alerts lean towards fine-tuning (-0.40 s,
+    early recall -0.07 at the edge of its CI) but are not established. So the large CODA gain (#17: corner-case
+    recall 0.34 -> 0.82) does not turn into clearly better near-miss mining on Nexar, plausibly because Nexar
+    near-misses involve ordinary cars and pedestrians, where the base model was already adequate (CODA ordinary
+    recall 0.75 -> 0.80). Practical outcome: the base small model mines as well as medium at lower cost; the
+    fine-tuned model is worth it for corner-case detection, not for this mining task. Not tested: fine-tuning
+    on Nexar-like near-miss frames (CODA is Asian/European urban scenes with sparse corner objects).
 
 Each fix is a separate commit with the evidence in its message.
 
@@ -289,10 +312,8 @@ Each fix is a separate commit with the evidence in its message.
 
 ## Honestly not done (clearly scoped)
 
-- **Phase 4, open controls:** the Nexar re-mine is done (#18). Not yet separated: fine-tuning vs. the smaller
-  model size on Nexar (a ~2 h held-out re-mine with base small, scored by the v8 model, is the
-  remaining control: `scripts/phase4_control.ps1`). Forgetting on general scenes
-  (COCO val2017) is not measured.
+- **Phase 4, open controls:** the Nexar re-mine (#18) and the size control (#19) are done. Forgetting on
+  general scenes (COCO val2017) is not measured.
 - **Human review of false alarms:** clip markers and absolute levels are ruled out as their cause (#11),
   and diagnosis cannot separate them from events (#12). Label ~30 false-alarm windows by eye (real close
   call / normal driving) to estimate label noise in Nexar's normal clips.
