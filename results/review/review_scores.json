@@ -1,0 +1,349 @@
+{
+  "items": {
+    "flagged_normal": 136,
+    "unflagged_normal": 50,
+    "near_miss": 50
+  },
+  "raters": {
+    "Reddy": {
+      "answered": 233,
+      "arms": {
+        "flagged_normal": {
+          "n": 135,
+          "verdicts": {
+            "close_call": {
+              "k": 1,
+              "share": 0.007407407407407408,
+              "ci95": [
+                0.0013087545613434844,
+                0.040765090741505236
+              ]
+            },
+            "hard_brake": {
+              "k": 17,
+              "share": 0.1259259259259259,
+              "ci95": [
+                0.08012806456700865,
+                0.19242425404643287
+              ]
+            },
+            "normal": {
+              "k": 115,
+              "share": 0.8518518518518519,
+              "ci95": [
+                0.7822282103387016,
+                0.9020047573021209
+              ]
+            },
+            "cant_tell": {
+              "k": 2,
+              "share": 0.014814814814814815,
+              "ci95": [
+                0.004072118099076125,
+                0.05240663178568465
+              ]
+            }
+          },
+          "causes_of_non_conflicts": {
+            "adjacent_lane": 49,
+            "lead_braking": 29,
+            "stopped_traffic": 36,
+            "turning_vehicle": 54,
+            "cut_in": 61,
+            "pedestrian_cyclist": 0,
+            "parked_vehicle": 42,
+            "glare_night_weather": 30,
+            "camera_artifact": 3,
+            "other": 3
+          }
+        },
+        "unflagged_normal": {
+          "n": 48,
+          "verdicts": {
+            "close_call": {
+              "k": 0,
+              "share": 0.0,
+              "ci95": [
+                0.0,
+                0.0741026511527422
+              ]
+            },
+            "hard_brake": {
+              "k": 2,
+              "share": 0.041666666666666664,
+              "ci95": [
+                0.011501652078965613,
+                0.13975911147771472
+              ]
+            },
+            "normal": {
+              "k": 46,
+              "share": 0.9583333333333334,
+              "ci95": [
+                0.8602408885222853,
+                0.9884983479210344
+              ]
+            },
+            "cant_tell": {
+              "k": 0,
+              "share": 0.0,
+              "ci95": [
+                0.0,
+                0.0741026511527422
+              ]
+            }
+          },
+          "causes_of_non_conflicts": {
+            "adjacent_lane": 16,
+            "lead_braking": 12,
+            "stopped_traffic": 16,
+            "turning_vehicle": 13,
+            "cut_in": 19,
+            "pedestrian_cyclist": 1,
+            "parked_vehicle": 11,
+            "glare_night_weather": 12,
+            "camera_artifact": 2,
+            "other": 1
+          }
+        },
+        "near_miss": {
+          "n": 50,
+          "verdicts": {
+            "close_call": {
+              "k": 48,
+              "share": 0.96,
+              "ci95": [
+                0.8653966212204534,
+                0.9889613473391734
+              ]
+            },
+            "hard_brake": {
+              "k": 2,
+              "share": 0.04,
+              "ci95": [
+                0.011038652660826577,
+                0.13460337877954667
+              ]
+            },
+            "normal": {
+              "k": 0,
+              "share": 0.0,
+              "ci95": [
+                0.0,
+                0.07135003417431873
+              ]
+            },
+            "cant_tell": {
+              "k": 0,
+              "share": 0.0,
+              "ci95": [
+                0.0,
+                0.07135003417431873
+              ]
+            }
+          },
+          "causes_of_non_conflicts": {
+            "adjacent_lane": 0,
+            "lead_braking": 2,
+            "stopped_traffic": 1,
+            "turning_vehicle": 2,
+            "cut_in": 2,
+            "pedestrian_cyclist": 0,
+            "parked_vehicle": 0,
+            "glare_night_weather": 0,
+            "camera_artifact": 0,
+            "other": 0
+          }
+        }
+      },
+      "near_miss_recognised": {
+        "k": 48,
+        "share": 0.96,
+        "ci95": [
+          0.8653966212204534,
+          0.9889613473391734
+        ]
+      },
+      "flagged_vs_unflagged_close_call": {
+        "flagged": 0.007407407407407408,
+        "unflagged": 0.0,
+        "difference": 0.007407407407407408,
+        "fisher_p_one_sided": 0.7377049180327869
+      }
+    },
+    "vlm:ollama:qwen3-vl:8b-instruct": {
+      "answered": 236,
+      "arms": {
+        "flagged_normal": {
+          "n": 136,
+          "verdicts": {
+            "close_call": {
+              "k": 0,
+              "share": 0.0,
+              "ci95": [
+                0.0,
+                0.02747108156657246
+              ]
+            },
+            "hard_brake": {
+              "k": 1,
+              "share": 0.007352941176470588,
+              "ci95": [
+                0.0012991225992175122,
+                0.040473854826670055
+              ]
+            },
+            "normal": {
+              "k": 133,
+              "share": 0.9779411764705882,
+              "ci95": [
+                0.9371530197753909,
+                0.9924702110800913
+              ]
+            },
+            "cant_tell": {
+              "k": 2,
+              "share": 0.014705882352941176,
+              "ci95": [
+                0.004042106772879195,
+                0.05203276651232348
+              ]
+            }
+          },
+          "causes_of_non_conflicts": {
+            "adjacent_lane": 43,
+            "lead_braking": 26,
+            "stopped_traffic": 49,
+            "turning_vehicle": 13,
+            "cut_in": 0,
+            "pedestrian_cyclist": 9,
+            "parked_vehicle": 5,
+            "glare_night_weather": 17,
+            "camera_artifact": 0,
+            "other": 0
+          }
+        },
+        "unflagged_normal": {
+          "n": 50,
+          "verdicts": {
+            "close_call": {
+              "k": 0,
+              "share": 0.0,
+              "ci95": [
+                0.0,
+                0.07135003417431873
+              ]
+            },
+            "hard_brake": {
+              "k": 0,
+              "share": 0.0,
+              "ci95": [
+                0.0,
+                0.07135003417431873
+              ]
+            },
+            "normal": {
+              "k": 49,
+              "share": 0.98,
+              "ci95": [
+                0.8950431352816304,
+                0.9964608319110235
+              ]
+            },
+            "cant_tell": {
+              "k": 1,
+              "share": 0.02,
+              "ci95": [
+                0.0035391680889764604,
+                0.10495686471836953
+              ]
+            }
+          },
+          "causes_of_non_conflicts": {
+            "adjacent_lane": 10,
+            "lead_braking": 9,
+            "stopped_traffic": 12,
+            "turning_vehicle": 0,
+            "cut_in": 0,
+            "pedestrian_cyclist": 4,
+            "parked_vehicle": 0,
+            "glare_night_weather": 5,
+            "camera_artifact": 0,
+            "other": 2
+          }
+        },
+        "near_miss": {
+          "n": 50,
+          "verdicts": {
+            "close_call": {
+              "k": 4,
+              "share": 0.08,
+              "ci95": [
+                0.031549003255790686,
+                0.18838502545063704
+              ]
+            },
+            "hard_brake": {
+              "k": 0,
+              "share": 0.0,
+              "ci95": [
+                0.0,
+                0.07135003417431873
+              ]
+            },
+            "normal": {
+              "k": 45,
+              "share": 0.9,
+              "ci95": [
+                0.7863950966521162,
+                0.956524876008429
+              ]
+            },
+            "cant_tell": {
+              "k": 1,
+              "share": 0.02,
+              "ci95": [
+                0.0035391680889764604,
+                0.10495686471836953
+              ]
+            }
+          },
+          "causes_of_non_conflicts": {
+            "adjacent_lane": 18,
+            "lead_braking": 17,
+            "stopped_traffic": 27,
+            "turning_vehicle": 8,
+            "cut_in": 0,
+            "pedestrian_cyclist": 6,
+            "parked_vehicle": 1,
+            "glare_night_weather": 5,
+            "camera_artifact": 0,
+            "other": 0
+          }
+        }
+      },
+      "near_miss_recognised": {
+        "k": 4,
+        "share": 0.08,
+        "ci95": [
+          0.031549003255790686,
+          0.18838502545063704
+        ]
+      },
+      "flagged_vs_unflagged_close_call": {
+        "flagged": 0.0,
+        "unflagged": 0.0,
+        "difference": 0.0,
+        "fisher_p_one_sided": 1.0
+      }
+    }
+  },
+  "agreement": {
+    "Reddy vs vlm:ollama:qwen3-vl:8b-instruct": {
+      "n": 233,
+      "kappa_4class": 0.06800000000000012,
+      "kappa_close_call": 0.1231078029606089,
+      "raw_agreement": 0.6909871244635193
+    }
+  }
+}

@@ -1,0 +1,1890 @@
+{
+  "1": {
+    "kind": "unflagged_normal",
+    "clip_id": "nexar_train_01267",
+    "start_s": 10.5,
+    "end_s": 16.5,
+    "clip_start_s": 9.5,
+    "clip_end_s": 17.5
+  },
+  "2": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01317",
+    "start_s": 17.857142857142858,
+    "end_s": 24.48979591836735,
+    "clip_start_s": 16.857142857142858,
+    "clip_end_s": 25.48979591836735
+  },
+  "3": {
+    "kind": "near_miss",
+    "clip_id": "nexar_train_00179",
+    "start_s": 15.966999999999999,
+    "end_s": 21.5,
+    "clip_start_s": 14.966999999999999,
+    "clip_end_s": 22.5
+  },
+  "4": {
+    "kind": "near_miss",
+    "clip_id": "nexar_train_00237",
+    "start_s": 12.167,
+    "end_s": 20.767,
+    "clip_start_s": 11.167,
+    "clip_end_s": 21.767
+  },
+  "5": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01230",
+    "start_s": 15.0,
+    "end_s": 23.0,
+    "clip_start_s": 14.0,
+    "clip_end_s": 24.0
+  },
+  "6": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01320",
+    "start_s": 15.737704918032788,
+    "end_s": 22.622950819672134,
+    "clip_start_s": 14.737704918032788,
+    "clip_end_s": 23.622950819672134
+  },
+  "7": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01232",
+    "start_s": 2.0,
+    "end_s": 8.5,
+    "clip_start_s": 1.0,
+    "clip_end_s": 9.5
+  },
+  "8": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01228",
+    "start_s": 32.56578947368421,
+    "end_s": 37.006578947368425,
+    "clip_start_s": 31.565789473684212,
+    "clip_end_s": 38.006578947368425
+  },
+  "9": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01296",
+    "start_s": 5.0,
+    "end_s": 12.0,
+    "clip_start_s": 4.0,
+    "clip_end_s": 13.0
+  },
+  "10": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01229",
+    "start_s": 29.5,
+    "end_s": 34.0,
+    "clip_start_s": 28.5,
+    "clip_end_s": 35.0
+  },
+  "11": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01242",
+    "start_s": 23.0,
+    "end_s": 31.0,
+    "clip_start_s": 22.0,
+    "clip_end_s": 32.0
+  },
+  "12": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01343",
+    "start_s": 12.857142857142858,
+    "end_s": 17.252747252747252,
+    "clip_start_s": 11.857142857142858,
+    "clip_end_s": 18.252747252747252
+  },
+  "13": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01311",
+    "start_s": 14.754098360655739,
+    "end_s": 19.18032786885246,
+    "clip_start_s": 13.754098360655739,
+    "clip_end_s": 20.18032786885246
+  },
+  "14": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01326",
+    "start_s": 18.627450980392155,
+    "end_s": 23.039215686274506,
+    "clip_start_s": 17.627450980392155,
+    "clip_end_s": 24.039215686274506
+  },
+  "15": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01235",
+    "start_s": 20.5,
+    "end_s": 25.0,
+    "clip_start_s": 19.5,
+    "clip_end_s": 26.0
+  },
+  "16": {
+    "kind": "unflagged_normal",
+    "clip_id": "nexar_train_01210",
+    "start_s": 2.5,
+    "end_s": 8.5,
+    "clip_start_s": 1.5,
+    "clip_end_s": 9.5
+  },
+  "17": {
+    "kind": "near_miss",
+    "clip_id": "nexar_train_00201",
+    "start_s": 15.021,
+    "end_s": 19.886,
+    "clip_start_s": 14.021,
+    "clip_end_s": 20.886
+  },
+  "18": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01306",
+    "start_s": 11.274509803921568,
+    "end_s": 19.215686274509803,
+    "clip_start_s": 10.274509803921568,
+    "clip_end_s": 20.215686274509803
+  },
+  "19": {
+    "kind": "near_miss",
+    "clip_id": "nexar_train_00145",
+    "start_s": 12.233,
+    "end_s": 18.9,
+    "clip_start_s": 11.233,
+    "clip_end_s": 19.9
+  },
+  "20": {
+    "kind": "unflagged_normal",
+    "clip_id": "nexar_train_01221",
+    "start_s": 11.0,
+    "end_s": 17.0,
+    "clip_start_s": 10.0,
+    "clip_end_s": 18.0
+  },
+  "21": {
+    "kind": "near_miss",
+    "clip_id": "nexar_train_00148",
+    "start_s": 14.3,
+    "end_s": 20.733,
+    "clip_start_s": 13.3,
+    "clip_end_s": 21.733
+  },
+  "22": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01252",
+    "start_s": 15.5,
+    "end_s": 23.0,
+    "clip_start_s": 14.5,
+    "clip_end_s": 24.0
+  },
+  "23": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01258",
+    "start_s": 13.72549019607843,
+    "end_s": 20.68627450980392,
+    "clip_start_s": 12.72549019607843,
+    "clip_end_s": 21.68627450980392
+  },
+  "24": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01286",
+    "start_s": 10.8,
+    "end_s": 18.0,
+    "clip_start_s": 9.8,
+    "clip_end_s": 19.0
+  },
+  "25": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01271",
+    "start_s": 0.0,
+    "end_s": 4.0,
+    "clip_start_s": 0.0,
+    "clip_end_s": 5.0
+  },
+  "26": {
+    "kind": "near_miss",
+    "clip_id": "nexar_train_00245",
+    "start_s": 16.067,
+    "end_s": 21.633,
+    "clip_start_s": 15.067,
+    "clip_end_s": 22.633
+  },
+  "27": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01281",
+    "start_s": 19.765886287625417,
+    "end_s": 24.080267558528426,
+    "clip_start_s": 18.765886287625417,
+    "clip_end_s": 25.080267558528426
+  },
+  "28": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01220",
+    "start_s": 36.061643835616444,
+    "end_s": 40.06849315068494,
+    "clip_start_s": 35.061643835616444,
+    "clip_end_s": 40.171239726027395
+  },
+  "29": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01328",
+    "start_s": 0.0,
+    "end_s": 8.0,
+    "clip_start_s": 0.0,
+    "clip_end_s": 9.0
+  },
+  "30": {
+    "kind": "unflagged_normal",
+    "clip_id": "nexar_train_01334",
+    "start_s": 18.5,
+    "end_s": 24.5,
+    "clip_start_s": 17.5,
+    "clip_end_s": 25.5
+  },
+  "31": {
+    "kind": "unflagged_normal",
+    "clip_id": "nexar_train_01265",
+    "start_s": 2.0,
+    "end_s": 8.0,
+    "clip_start_s": 1.0,
+    "clip_end_s": 9.0
+  },
+  "32": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01332",
+    "start_s": 15.5,
+    "end_s": 22.5,
+    "clip_start_s": 14.5,
+    "clip_end_s": 23.5
+  },
+  "33": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01260",
+    "start_s": 10.2,
+    "end_s": 15.0,
+    "clip_start_s": 9.2,
+    "clip_end_s": 16.0
+  },
+  "34": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01289",
+    "start_s": 5.221843003412969,
+    "end_s": 13.208191126279862,
+    "clip_start_s": 4.221843003412969,
+    "clip_end_s": 14.208191126279862
+  },
+  "35": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01279",
+    "start_s": 10.5,
+    "end_s": 16.0,
+    "clip_start_s": 9.5,
+    "clip_end_s": 17.0
+  },
+  "36": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01238",
+    "start_s": 24.01960784313725,
+    "end_s": 31.960784313725487,
+    "clip_start_s": 23.01960784313725,
+    "clip_end_s": 32.96078431372548
+  },
+  "37": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01260",
+    "start_s": 5.5,
+    "end_s": 10.2,
+    "clip_start_s": 4.5,
+    "clip_end_s": 11.2
+  },
+  "38": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01266",
+    "start_s": 14.0,
+    "end_s": 22.0,
+    "clip_start_s": 13.0,
+    "clip_end_s": 23.0
+  },
+  "39": {
+    "kind": "near_miss",
+    "clip_id": "nexar_train_00172",
+    "start_s": 14.8,
+    "end_s": 19.933,
+    "clip_start_s": 13.8,
+    "clip_end_s": 20.933
+  },
+  "40": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01214",
+    "start_s": 30.0,
+    "end_s": 34.5,
+    "clip_start_s": 29.0,
+    "clip_end_s": 35.5
+  },
+  "41": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01283",
+    "start_s": 18.5,
+    "end_s": 23.5,
+    "clip_start_s": 17.5,
+    "clip_end_s": 24.5
+  },
+  "42": {
+    "kind": "unflagged_normal",
+    "clip_id": "nexar_train_01279",
+    "start_s": 20.5,
+    "end_s": 26.5,
+    "clip_start_s": 19.5,
+    "clip_end_s": 27.5
+  },
+  "43": {
+    "kind": "unflagged_normal",
+    "clip_id": "nexar_train_01270",
+    "start_s": 32.5,
+    "end_s": 38.5,
+    "clip_start_s": 31.5,
+    "clip_end_s": 39.5
+  },
+  "44": {
+    "kind": "near_miss",
+    "clip_id": "nexar_train_00247",
+    "start_s": 13.495000000000001,
+    "end_s": 20.412,
+    "clip_start_s": 12.495000000000001,
+    "clip_end_s": 21.412
+  },
+  "45": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01291",
+    "start_s": 25.27397260273973,
+    "end_s": 31.746575342465757,
+    "clip_start_s": 24.27397260273973,
+    "clip_end_s": 32.74657534246576
+  },
+  "46": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01272",
+    "start_s": 12.2,
+    "end_s": 16.5,
+    "clip_start_s": 11.2,
+    "clip_end_s": 17.5
+  },
+  "47": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01298",
+    "start_s": 13.77049180327869,
+    "end_s": 19.18032786885246,
+    "clip_start_s": 12.77049180327869,
+    "clip_end_s": 20.18032786885246
+  },
+  "48": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01277",
+    "start_s": 0.0,
+    "end_s": 4.0,
+    "clip_start_s": 0.0,
+    "clip_end_s": 5.0
+  },
+  "49": {
+    "kind": "near_miss",
+    "clip_id": "nexar_train_00206",
+    "start_s": 14.466999999999999,
+    "end_s": 22.233,
+    "clip_start_s": 13.466999999999999,
+    "clip_end_s": 23.233
+  },
+  "50": {
+    "kind": "near_miss",
+    "clip_id": "nexar_train_00154",
+    "start_s": 14.367,
+    "end_s": 21.833,
+    "clip_start_s": 13.367,
+    "clip_end_s": 22.833
+  },
+  "51": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01222",
+    "start_s": 10.705394190871369,
+    "end_s": 15.435684647302905,
+    "clip_start_s": 9.705394190871369,
+    "clip_end_s": 16.435684647302907
+  },
+  "52": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01295",
+    "start_s": 6.862745098039215,
+    "end_s": 14.901960784313724,
+    "clip_start_s": 5.862745098039215,
+    "clip_end_s": 15.901960784313724
+  },
+  "53": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01342",
+    "start_s": 1.96078431372549,
+    "end_s": 6.470588235294117,
+    "clip_start_s": 0.9607843137254899,
+    "clip_end_s": 7.470588235294117
+  },
+  "54": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01217",
+    "start_s": 0.0,
+    "end_s": 8.0,
+    "clip_start_s": 0.0,
+    "clip_end_s": 9.0
+  },
+  "55": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01269",
+    "start_s": 32.35294117647059,
+    "end_s": 40.19607843137255,
+    "clip_start_s": 31.352941176470587,
+    "clip_end_s": 40.29413921568628
+  },
+  "56": {
+    "kind": "unflagged_normal",
+    "clip_id": "nexar_train_01328",
+    "start_s": 11.5,
+    "end_s": 17.5,
+    "clip_start_s": 10.5,
+    "clip_end_s": 18.5
+  },
+  "57": {
+    "kind": "unflagged_normal",
+    "clip_id": "nexar_train_01271",
+    "start_s": 30.5,
+    "end_s": 36.5,
+    "clip_start_s": 29.5,
+    "clip_end_s": 37.5
+  },
+  "58": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01342",
+    "start_s": 20.098039215686274,
+    "end_s": 24.509803921568626,
+    "clip_start_s": 19.098039215686274,
+    "clip_end_s": 25.509803921568626
+  },
+  "59": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01228",
+    "start_s": 0.0,
+    "end_s": 4.046052631578948,
+    "clip_start_s": 0.0,
+    "clip_end_s": 5.046052631578948
+  },
+  "60": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01225",
+    "start_s": 4.5,
+    "end_s": 9.5,
+    "clip_start_s": 3.5,
+    "clip_end_s": 10.5
+  },
+  "61": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01283",
+    "start_s": 0.0,
+    "end_s": 4.0,
+    "clip_start_s": 0.0,
+    "clip_end_s": 5.0
+  },
+  "62": {
+    "kind": "unflagged_normal",
+    "clip_id": "nexar_train_01269",
+    "start_s": 23.5,
+    "end_s": 29.5,
+    "clip_start_s": 22.5,
+    "clip_end_s": 30.5
+  },
+  "63": {
+    "kind": "near_miss",
+    "clip_id": "nexar_train_00270",
+    "start_s": 15.667000000000002,
+    "end_s": 21.833,
+    "clip_start_s": 14.667000000000002,
+    "clip_end_s": 22.833
+  },
+  "64": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01296",
+    "start_s": 21.5,
+    "end_s": 29.5,
+    "clip_start_s": 20.5,
+    "clip_end_s": 30.5
+  },
+  "65": {
+    "kind": "near_miss",
+    "clip_id": "nexar_train_00142",
+    "start_s": 16.486,
+    "end_s": 22.421,
+    "clip_start_s": 15.486,
+    "clip_end_s": 23.421
+  },
+  "66": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01213",
+    "start_s": 0.0,
+    "end_s": 8.0,
+    "clip_start_s": 0.0,
+    "clip_end_s": 9.0
+  },
+  "67": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01279",
+    "start_s": 5.0,
+    "end_s": 10.5,
+    "clip_start_s": 4.0,
+    "clip_end_s": 11.5
+  },
+  "68": {
+    "kind": "near_miss",
+    "clip_id": "nexar_train_00151",
+    "start_s": 15.251999999999999,
+    "end_s": 21.82,
+    "clip_start_s": 14.251999999999999,
+    "clip_end_s": 22.82
+  },
+  "69": {
+    "kind": "near_miss",
+    "clip_id": "nexar_train_00166",
+    "start_s": 15.407,
+    "end_s": 21.316,
+    "clip_start_s": 14.407,
+    "clip_end_s": 22.316
+  },
+  "70": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01250",
+    "start_s": 30.392156862745093,
+    "end_s": 34.803921568627445,
+    "clip_start_s": 29.392156862745093,
+    "clip_end_s": 35.803921568627445
+  },
+  "71": {
+    "kind": "near_miss",
+    "clip_id": "nexar_train_00238",
+    "start_s": 14.5,
+    "end_s": 21.85,
+    "clip_start_s": 13.5,
+    "clip_end_s": 22.85
+  },
+  "72": {
+    "kind": "near_miss",
+    "clip_id": "nexar_train_00167",
+    "start_s": 15.233,
+    "end_s": 21.5,
+    "clip_start_s": 14.233,
+    "clip_end_s": 22.5
+  },
+  "73": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01321",
+    "start_s": 30.5,
+    "end_s": 35.0,
+    "clip_start_s": 29.5,
+    "clip_end_s": 36.0
+  },
+  "74": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01320",
+    "start_s": 30.491803278688526,
+    "end_s": 36.39344262295082,
+    "clip_start_s": 29.491803278688526,
+    "clip_end_s": 37.39344262295082
+  },
+  "75": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01206",
+    "start_s": 8.333333333333332,
+    "end_s": 12.745098039215685,
+    "clip_start_s": 7.333333333333332,
+    "clip_end_s": 13.745098039215685
+  },
+  "76": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01242",
+    "start_s": 11.0,
+    "end_s": 17.0,
+    "clip_start_s": 10.0,
+    "clip_end_s": 18.0
+  },
+  "77": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01282",
+    "start_s": 12.254901960784313,
+    "end_s": 16.76470588235294,
+    "clip_start_s": 11.254901960784313,
+    "clip_end_s": 17.76470588235294
+  },
+  "78": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01342",
+    "start_s": 15.68627450980392,
+    "end_s": 20.098039215686274,
+    "clip_start_s": 14.68627450980392,
+    "clip_end_s": 21.098039215686274
+  },
+  "79": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01302",
+    "start_s": 0.0,
+    "end_s": 4.0,
+    "clip_start_s": 0.0,
+    "clip_end_s": 5.0
+  },
+  "80": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01227",
+    "start_s": 9.8,
+    "end_s": 14.0,
+    "clip_start_s": 8.8,
+    "clip_end_s": 15.0
+  },
+  "81": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01277",
+    "start_s": 16.5,
+    "end_s": 23.0,
+    "clip_start_s": 15.5,
+    "clip_end_s": 24.0
+  },
+  "82": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01255",
+    "start_s": 13.265306122448981,
+    "end_s": 20.816326530612248,
+    "clip_start_s": 12.265306122448981,
+    "clip_end_s": 21.816326530612248
+  },
+  "83": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01265",
+    "start_s": 15.0,
+    "end_s": 22.5,
+    "clip_start_s": 14.0,
+    "clip_end_s": 23.5
+  },
+  "84": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01285",
+    "start_s": 11.76470588235294,
+    "end_s": 16.274509803921568,
+    "clip_start_s": 10.76470588235294,
+    "clip_end_s": 17.274509803921568
+  },
+  "85": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01269",
+    "start_s": 13.235294117647058,
+    "end_s": 21.274509803921568,
+    "clip_start_s": 12.235294117647058,
+    "clip_end_s": 22.274509803921568
+  },
+  "86": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01313",
+    "start_s": 0.0,
+    "end_s": 4.0,
+    "clip_start_s": 0.0,
+    "clip_end_s": 5.0
+  },
+  "87": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01271",
+    "start_s": 16.5,
+    "end_s": 24.5,
+    "clip_start_s": 15.5,
+    "clip_end_s": 25.5
+  },
+  "88": {
+    "kind": "near_miss",
+    "clip_id": "nexar_train_00223",
+    "start_s": 16.333,
+    "end_s": 21.8,
+    "clip_start_s": 15.332999999999998,
+    "clip_end_s": 22.8
+  },
+  "89": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01339",
+    "start_s": 33.60824742268041,
+    "end_s": 38.041237113402055,
+    "clip_start_s": 32.60824742268041,
+    "clip_end_s": 39.041237113402055
+  },
+  "90": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01292",
+    "start_s": 22.0,
+    "end_s": 28.0,
+    "clip_start_s": 21.0,
+    "clip_end_s": 29.0
+  },
+  "91": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01302",
+    "start_s": 6.5,
+    "end_s": 11.0,
+    "clip_start_s": 5.5,
+    "clip_end_s": 12.0
+  },
+  "92": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01281",
+    "start_s": 3.0100334448160533,
+    "end_s": 7.525083612040134,
+    "clip_start_s": 2.0100334448160533,
+    "clip_end_s": 8.525083612040135
+  },
+  "93": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01333",
+    "start_s": 14.0,
+    "end_s": 19.0,
+    "clip_start_s": 13.0,
+    "clip_end_s": 20.0
+  },
+  "94": {
+    "kind": "near_miss",
+    "clip_id": "nexar_train_00244",
+    "start_s": 15.258,
+    "end_s": 20.887,
+    "clip_start_s": 14.258,
+    "clip_end_s": 21.887
+  },
+  "95": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01338",
+    "start_s": 33.5,
+    "end_s": 40.0,
+    "clip_start_s": 32.5,
+    "clip_end_s": 40.300000000000004
+  },
+  "96": {
+    "kind": "unflagged_normal",
+    "clip_id": "nexar_train_01263",
+    "start_s": 5.5,
+    "end_s": 11.5,
+    "clip_start_s": 4.5,
+    "clip_end_s": 12.5
+  },
+  "97": {
+    "kind": "near_miss",
+    "clip_id": "nexar_train_00149",
+    "start_s": 16.033,
+    "end_s": 22.933,
+    "clip_start_s": 15.033000000000001,
+    "clip_end_s": 23.933
+  },
+  "98": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01229",
+    "start_s": 17.5,
+    "end_s": 25.5,
+    "clip_start_s": 16.5,
+    "clip_end_s": 26.5
+  },
+  "99": {
+    "kind": "unflagged_normal",
+    "clip_id": "nexar_train_01320",
+    "start_s": 7.5,
+    "end_s": 13.5,
+    "clip_start_s": 6.5,
+    "clip_end_s": 14.5
+  },
+  "100": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01214",
+    "start_s": 14.0,
+    "end_s": 22.0,
+    "clip_start_s": 13.0,
+    "clip_end_s": 23.0
+  },
+  "101": {
+    "kind": "unflagged_normal",
+    "clip_id": "nexar_train_01315",
+    "start_s": 6.0,
+    "end_s": 12.0,
+    "clip_start_s": 5.0,
+    "clip_end_s": 13.0
+  },
+  "102": {
+    "kind": "near_miss",
+    "clip_id": "nexar_train_00138",
+    "start_s": 14.7,
+    "end_s": 21.1,
+    "clip_start_s": 13.7,
+    "clip_end_s": 22.1
+  },
+  "103": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01225",
+    "start_s": 9.5,
+    "end_s": 14.5,
+    "clip_start_s": 8.5,
+    "clip_end_s": 15.5
+  },
+  "104": {
+    "kind": "near_miss",
+    "clip_id": "nexar_train_00216",
+    "start_s": 13.767,
+    "end_s": 19.767,
+    "clip_start_s": 12.767,
+    "clip_end_s": 20.767
+  },
+  "105": {
+    "kind": "near_miss",
+    "clip_id": "nexar_train_00157",
+    "start_s": 14.596,
+    "end_s": 20.794,
+    "clip_start_s": 13.596,
+    "clip_end_s": 21.794
+  },
+  "106": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01285",
+    "start_s": 22.05882352941176,
+    "end_s": 27.549019607843135,
+    "clip_start_s": 21.05882352941176,
+    "clip_end_s": 28.549019607843135
+  },
+  "107": {
+    "kind": "unflagged_normal",
+    "clip_id": "nexar_train_01229",
+    "start_s": 9.5,
+    "end_s": 15.5,
+    "clip_start_s": 8.5,
+    "clip_end_s": 16.5
+  },
+  "108": {
+    "kind": "near_miss",
+    "clip_id": "nexar_train_00143",
+    "start_s": 15.928999999999998,
+    "end_s": 21.574,
+    "clip_start_s": 14.928999999999998,
+    "clip_end_s": 22.574
+  },
+  "109": {
+    "kind": "unflagged_normal",
+    "clip_id": "nexar_train_01258",
+    "start_s": 23.5,
+    "end_s": 29.5,
+    "clip_start_s": 22.5,
+    "clip_end_s": 30.5
+  },
+  "110": {
+    "kind": "unflagged_normal",
+    "clip_id": "nexar_train_01291",
+    "start_s": 3.0,
+    "end_s": 9.0,
+    "clip_start_s": 2.0,
+    "clip_end_s": 10.0
+  },
+  "111": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01225",
+    "start_s": 0.0,
+    "end_s": 4.0,
+    "clip_start_s": 0.0,
+    "clip_end_s": 5.0
+  },
+  "112": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01236",
+    "start_s": 0.0,
+    "end_s": 8.03921568627451,
+    "clip_start_s": 0.0,
+    "clip_end_s": 9.03921568627451
+  },
+  "113": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01320",
+    "start_s": 0.0,
+    "end_s": 4.032786885245902,
+    "clip_start_s": 0.0,
+    "clip_end_s": 5.032786885245902
+  },
+  "114": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01222",
+    "start_s": 5.975103734439834,
+    "end_s": 10.705394190871369,
+    "clip_start_s": 4.975103734439834,
+    "clip_end_s": 11.705394190871369
+  },
+  "115": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01307",
+    "start_s": 5.88235294117647,
+    "end_s": 10.294117647058822,
+    "clip_start_s": 4.88235294117647,
+    "clip_end_s": 11.294117647058822
+  },
+  "116": {
+    "kind": "unflagged_normal",
+    "clip_id": "nexar_train_01257",
+    "start_s": 12.0,
+    "end_s": 18.0,
+    "clip_start_s": 11.0,
+    "clip_end_s": 18.0
+  },
+  "117": {
+    "kind": "near_miss",
+    "clip_id": "nexar_train_00205",
+    "start_s": 15.196000000000002,
+    "end_s": 22.646,
+    "clip_start_s": 14.196000000000002,
+    "clip_end_s": 23.646
+  },
+  "118": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01322",
+    "start_s": 2.0066889632107023,
+    "end_s": 6.521739130434782,
+    "clip_start_s": 1.0066889632107023,
+    "clip_end_s": 7.521739130434782
+  },
+  "119": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01238",
+    "start_s": 15.196078431372547,
+    "end_s": 22.549019607843135,
+    "clip_start_s": 14.196078431372547,
+    "clip_end_s": 23.549019607843135
+  },
+  "120": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01209",
+    "start_s": 6.0,
+    "end_s": 14.0,
+    "clip_start_s": 5.0,
+    "clip_end_s": 15.0
+  },
+  "121": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01219",
+    "start_s": 0.0,
+    "end_s": 4.0,
+    "clip_start_s": 0.0,
+    "clip_end_s": 5.0
+  },
+  "122": {
+    "kind": "unflagged_normal",
+    "clip_id": "nexar_train_01306",
+    "start_s": 24.5,
+    "end_s": 30.5,
+    "clip_start_s": 23.5,
+    "clip_end_s": 31.5
+  },
+  "123": {
+    "kind": "near_miss",
+    "clip_id": "nexar_train_00226",
+    "start_s": 15.332999999999998,
+    "end_s": 20.933,
+    "clip_start_s": 14.332999999999998,
+    "clip_end_s": 21.933
+  },
+  "124": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01324",
+    "start_s": 0.0,
+    "end_s": 4.0,
+    "clip_start_s": 0.0,
+    "clip_end_s": 5.0
+  },
+  "125": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01318",
+    "start_s": 0.0,
+    "end_s": 4.0,
+    "clip_start_s": 0.0,
+    "clip_end_s": 5.0
+  },
+  "126": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01270",
+    "start_s": 4.7422680412371125,
+    "end_s": 12.783505154639174,
+    "clip_start_s": 3.7422680412371125,
+    "clip_end_s": 13.783505154639174
+  },
+  "127": {
+    "kind": "unflagged_normal",
+    "clip_id": "nexar_train_01287",
+    "start_s": 22.0,
+    "end_s": 28.0,
+    "clip_start_s": 21.0,
+    "clip_end_s": 29.0
+  },
+  "128": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01252",
+    "start_s": 28.0,
+    "end_s": 33.0,
+    "clip_start_s": 27.0,
+    "clip_end_s": 34.0
+  },
+  "129": {
+    "kind": "near_miss",
+    "clip_id": "nexar_train_00271",
+    "start_s": 45.2,
+    "end_s": 51.133,
+    "clip_start_s": 44.2,
+    "clip_end_s": 52.133
+  },
+  "130": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01283",
+    "start_s": 8.5,
+    "end_s": 16.5,
+    "clip_start_s": 7.5,
+    "clip_end_s": 17.5
+  },
+  "131": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01257",
+    "start_s": 3.0,
+    "end_s": 11.0,
+    "clip_start_s": 2.0,
+    "clip_end_s": 12.0
+  },
+  "132": {
+    "kind": "near_miss",
+    "clip_id": "nexar_train_00174",
+    "start_s": 16.0,
+    "end_s": 21.5,
+    "clip_start_s": 15.0,
+    "clip_end_s": 22.5
+  },
+  "133": {
+    "kind": "unflagged_normal",
+    "clip_id": "nexar_train_01238",
+    "start_s": 6.5,
+    "end_s": 12.5,
+    "clip_start_s": 5.5,
+    "clip_end_s": 13.5
+  },
+  "134": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01229",
+    "start_s": 0.0,
+    "end_s": 4.0,
+    "clip_start_s": 0.0,
+    "clip_end_s": 5.0
+  },
+  "135": {
+    "kind": "unflagged_normal",
+    "clip_id": "nexar_train_01340",
+    "start_s": 7.5,
+    "end_s": 13.5,
+    "clip_start_s": 6.5,
+    "clip_end_s": 14.5
+  },
+  "136": {
+    "kind": "unflagged_normal",
+    "clip_id": "nexar_train_01303",
+    "start_s": 19.5,
+    "end_s": 25.5,
+    "clip_start_s": 18.5,
+    "clip_end_s": 26.5
+  },
+  "137": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01261",
+    "start_s": 16.0,
+    "end_s": 21.0,
+    "clip_start_s": 15.0,
+    "clip_end_s": 22.0
+  },
+  "138": {
+    "kind": "unflagged_normal",
+    "clip_id": "nexar_train_01343",
+    "start_s": 2.5,
+    "end_s": 8.5,
+    "clip_start_s": 1.5,
+    "clip_end_s": 9.5
+  },
+  "139": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01285",
+    "start_s": 5.88235294117647,
+    "end_s": 10.784313725490195,
+    "clip_start_s": 4.88235294117647,
+    "clip_end_s": 11.784313725490195
+  },
+  "140": {
+    "kind": "unflagged_normal",
+    "clip_id": "nexar_train_01317",
+    "start_s": 35.5,
+    "end_s": 41.5,
+    "clip_start_s": 34.5,
+    "clip_end_s": 42.5
+  },
+  "141": {
+    "kind": "unflagged_normal",
+    "clip_id": "nexar_train_01272",
+    "start_s": 17.5,
+    "end_s": 23.5,
+    "clip_start_s": 16.5,
+    "clip_end_s": 24.5
+  },
+  "142": {
+    "kind": "near_miss",
+    "clip_id": "nexar_train_00152",
+    "start_s": 15.620999999999999,
+    "end_s": 21.591,
+    "clip_start_s": 14.620999999999999,
+    "clip_end_s": 22.591
+  },
+  "143": {
+    "kind": "near_miss",
+    "clip_id": "nexar_train_00168",
+    "start_s": 14.832999999999998,
+    "end_s": 20.633,
+    "clip_start_s": 13.832999999999998,
+    "clip_end_s": 21.633
+  },
+  "144": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01227",
+    "start_s": 5.5,
+    "end_s": 9.8,
+    "clip_start_s": 4.5,
+    "clip_end_s": 10.8
+  },
+  "145": {
+    "kind": "unflagged_normal",
+    "clip_id": "nexar_train_01283",
+    "start_s": 26.0,
+    "end_s": 32.0,
+    "clip_start_s": 25.0,
+    "clip_end_s": 33.0
+  },
+  "146": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01256",
+    "start_s": 0.0,
+    "end_s": 4.0,
+    "clip_start_s": 0.0,
+    "clip_end_s": 5.0
+  },
+  "147": {
+    "kind": "near_miss",
+    "clip_id": "nexar_train_00187",
+    "start_s": 17.347,
+    "end_s": 21.88,
+    "clip_start_s": 16.347,
+    "clip_end_s": 22.88
+  },
+  "148": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01220",
+    "start_s": 11.301369863013699,
+    "end_s": 19.315068493150687,
+    "clip_start_s": 10.301369863013699,
+    "clip_end_s": 20.315068493150687
+  },
+  "149": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01324",
+    "start_s": 7.0,
+    "end_s": 11.5,
+    "clip_start_s": 6.0,
+    "clip_end_s": 12.5
+  },
+  "150": {
+    "kind": "unflagged_normal",
+    "clip_id": "nexar_train_01218",
+    "start_s": 27.5,
+    "end_s": 33.5,
+    "clip_start_s": 26.5,
+    "clip_end_s": 34.5
+  },
+  "151": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01286",
+    "start_s": 0.0,
+    "end_s": 8.0,
+    "clip_start_s": 0.0,
+    "clip_end_s": 9.0
+  },
+  "152": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01333",
+    "start_s": 0.0,
+    "end_s": 7.5,
+    "clip_start_s": 0.0,
+    "clip_end_s": 8.5
+  },
+  "153": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01218",
+    "start_s": 18.5,
+    "end_s": 25.5,
+    "clip_start_s": 17.5,
+    "clip_end_s": 26.5
+  },
+  "154": {
+    "kind": "unflagged_normal",
+    "clip_id": "nexar_train_01342",
+    "start_s": 26.5,
+    "end_s": 32.5,
+    "clip_start_s": 25.5,
+    "clip_end_s": 33.5
+  },
+  "155": {
+    "kind": "near_miss",
+    "clip_id": "nexar_train_00147",
+    "start_s": 15.367,
+    "end_s": 21.017,
+    "clip_start_s": 14.367,
+    "clip_end_s": 22.017
+  },
+  "156": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01332",
+    "start_s": 0.0,
+    "end_s": 4.0,
+    "clip_start_s": 0.0,
+    "clip_end_s": 5.0
+  },
+  "157": {
+    "kind": "near_miss",
+    "clip_id": "nexar_train_00183",
+    "start_s": 14.8,
+    "end_s": 20.967,
+    "clip_start_s": 13.8,
+    "clip_end_s": 21.967
+  },
+  "158": {
+    "kind": "unflagged_normal",
+    "clip_id": "nexar_train_01262",
+    "start_s": 18.5,
+    "end_s": 24.5,
+    "clip_start_s": 17.5,
+    "clip_end_s": 25.5
+  },
+  "159": {
+    "kind": "unflagged_normal",
+    "clip_id": "nexar_train_01333",
+    "start_s": 29.5,
+    "end_s": 35.5,
+    "clip_start_s": 28.5,
+    "clip_end_s": 36.5
+  },
+  "160": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01276",
+    "start_s": 16.229508196721312,
+    "end_s": 24.19672131147541,
+    "clip_start_s": 15.229508196721312,
+    "clip_end_s": 25.19672131147541
+  },
+  "161": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01224",
+    "start_s": 33.0,
+    "end_s": 39.0,
+    "clip_start_s": 32.0,
+    "clip_end_s": 40.0
+  },
+  "162": {
+    "kind": "unflagged_normal",
+    "clip_id": "nexar_train_01339",
+    "start_s": 4.0,
+    "end_s": 10.0,
+    "clip_start_s": 3.0,
+    "clip_end_s": 11.0
+  },
+  "163": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01250",
+    "start_s": 14.215686274509803,
+    "end_s": 22.15686274509804,
+    "clip_start_s": 13.215686274509803,
+    "clip_end_s": 23.15686274509804
+  },
+  "164": {
+    "kind": "near_miss",
+    "clip_id": "nexar_train_00141",
+    "start_s": 16.835,
+    "end_s": 22.119,
+    "clip_start_s": 15.835,
+    "clip_end_s": 23.119
+  },
+  "165": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01315",
+    "start_s": 13.5,
+    "end_s": 19.5,
+    "clip_start_s": 12.5,
+    "clip_end_s": 20.5
+  },
+  "166": {
+    "kind": "unflagged_normal",
+    "clip_id": "nexar_train_01211",
+    "start_s": 19.0,
+    "end_s": 25.0,
+    "clip_start_s": 18.0,
+    "clip_end_s": 26.0
+  },
+  "167": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01309",
+    "start_s": 18.6241610738255,
+    "end_s": 24.664429530201343,
+    "clip_start_s": 17.6241610738255,
+    "clip_end_s": 25.664429530201343
+  },
+  "168": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01218",
+    "start_s": 3.0,
+    "end_s": 7.5,
+    "clip_start_s": 2.0,
+    "clip_end_s": 8.5
+  },
+  "169": {
+    "kind": "unflagged_normal",
+    "clip_id": "nexar_train_01213",
+    "start_s": 11.0,
+    "end_s": 17.0,
+    "clip_start_s": 10.0,
+    "clip_end_s": 18.0
+  },
+  "170": {
+    "kind": "near_miss",
+    "clip_id": "nexar_train_00218",
+    "start_s": 16.267,
+    "end_s": 21.15,
+    "clip_start_s": 15.267,
+    "clip_end_s": 22.15
+  },
+  "171": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01299",
+    "start_s": 14.5,
+    "end_s": 19.5,
+    "clip_start_s": 13.5,
+    "clip_end_s": 20.5
+  },
+  "172": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01321",
+    "start_s": 16.0,
+    "end_s": 23.0,
+    "clip_start_s": 15.0,
+    "clip_end_s": 24.0
+  },
+  "173": {
+    "kind": "unflagged_normal",
+    "clip_id": "nexar_train_01254",
+    "start_s": 24.5,
+    "end_s": 30.5,
+    "clip_start_s": 23.5,
+    "clip_end_s": 31.5
+  },
+  "174": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01267",
+    "start_s": 0.0,
+    "end_s": 4.0,
+    "clip_start_s": 0.0,
+    "clip_end_s": 5.0
+  },
+  "175": {
+    "kind": "near_miss",
+    "clip_id": "nexar_train_00275",
+    "start_s": 5.465999999999999,
+    "end_s": 11.666,
+    "clip_start_s": 4.465999999999999,
+    "clip_end_s": 12.666
+  },
+  "176": {
+    "kind": "near_miss",
+    "clip_id": "nexar_train_00153",
+    "start_s": 14.651,
+    "end_s": 22.054,
+    "clip_start_s": 13.651,
+    "clip_end_s": 23.054
+  },
+  "177": {
+    "kind": "near_miss",
+    "clip_id": "nexar_train_00262",
+    "start_s": 10.933,
+    "end_s": 19.4,
+    "clip_start_s": 9.933,
+    "clip_end_s": 20.4
+  },
+  "178": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01256",
+    "start_s": 7.5,
+    "end_s": 12.0,
+    "clip_start_s": 6.5,
+    "clip_end_s": 13.0
+  },
+  "179": {
+    "kind": "near_miss",
+    "clip_id": "nexar_train_00200",
+    "start_s": 14.206,
+    "end_s": 20.632,
+    "clip_start_s": 13.206,
+    "clip_end_s": 21.632
+  },
+  "180": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01206",
+    "start_s": 0.0,
+    "end_s": 4.019607843137255,
+    "clip_start_s": 0.0,
+    "clip_end_s": 5.019607843137255
+  },
+  "181": {
+    "kind": "near_miss",
+    "clip_id": "nexar_train_00234",
+    "start_s": 3.63,
+    "end_s": 11.395,
+    "clip_start_s": 2.63,
+    "clip_end_s": 12.395
+  },
+  "182": {
+    "kind": "near_miss",
+    "clip_id": "nexar_train_00259",
+    "start_s": 15.483,
+    "end_s": 20.93,
+    "clip_start_s": 14.483,
+    "clip_end_s": 21.93
+  },
+  "183": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01315",
+    "start_s": 0.0,
+    "end_s": 4.0,
+    "clip_start_s": 0.0,
+    "clip_end_s": 5.0
+  },
+  "184": {
+    "kind": "near_miss",
+    "clip_id": "nexar_train_00195",
+    "start_s": 16.3,
+    "end_s": 21.433,
+    "clip_start_s": 15.3,
+    "clip_end_s": 22.433
+  },
+  "185": {
+    "kind": "near_miss",
+    "clip_id": "nexar_train_00194",
+    "start_s": 14.29,
+    "end_s": 21.829,
+    "clip_start_s": 13.29,
+    "clip_end_s": 22.829
+  },
+  "186": {
+    "kind": "unflagged_normal",
+    "clip_id": "nexar_train_01207",
+    "start_s": 8.5,
+    "end_s": 14.5,
+    "clip_start_s": 7.5,
+    "clip_end_s": 15.5
+  },
+  "187": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01236",
+    "start_s": 17.64705882352941,
+    "end_s": 22.05882352941176,
+    "clip_start_s": 16.64705882352941,
+    "clip_end_s": 23.05882352941176
+  },
+  "188": {
+    "kind": "unflagged_normal",
+    "clip_id": "nexar_train_01248",
+    "start_s": 25.0,
+    "end_s": 31.0,
+    "clip_start_s": 24.0,
+    "clip_end_s": 32.0
+  },
+  "189": {
+    "kind": "unflagged_normal",
+    "clip_id": "nexar_train_01313",
+    "start_s": 19.0,
+    "end_s": 25.0,
+    "clip_start_s": 18.0,
+    "clip_end_s": 26.0
+  },
+  "190": {
+    "kind": "unflagged_normal",
+    "clip_id": "nexar_train_01298",
+    "start_s": 25.0,
+    "end_s": 31.0,
+    "clip_start_s": 24.0,
+    "clip_end_s": 32.0
+  },
+  "191": {
+    "kind": "near_miss",
+    "clip_id": "nexar_train_00213",
+    "start_s": 13.015999999999998,
+    "end_s": 20.219,
+    "clip_start_s": 12.015999999999998,
+    "clip_end_s": 21.219
+  },
+  "192": {
+    "kind": "unflagged_normal",
+    "clip_id": "nexar_train_01220",
+    "start_s": 23.5,
+    "end_s": 29.5,
+    "clip_start_s": 22.5,
+    "clip_end_s": 30.5
+  },
+  "193": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01281",
+    "start_s": 15.551839464882942,
+    "end_s": 19.765886287625417,
+    "clip_start_s": 14.551839464882942,
+    "clip_end_s": 20.765886287625417
+  },
+  "194": {
+    "kind": "unflagged_normal",
+    "clip_id": "nexar_train_01296",
+    "start_s": 13.5,
+    "end_s": 19.5,
+    "clip_start_s": 12.5,
+    "clip_end_s": 20.5
+  },
+  "195": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01293",
+    "start_s": 0.0,
+    "end_s": 4.013377926421405,
+    "clip_start_s": 0.0,
+    "clip_end_s": 5.013377926421405
+  },
+  "196": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01328",
+    "start_s": 23.5,
+    "end_s": 31.5,
+    "clip_start_s": 22.5,
+    "clip_end_s": 32.5
+  },
+  "197": {
+    "kind": "near_miss",
+    "clip_id": "nexar_train_00273",
+    "start_s": 16.4,
+    "end_s": 22.033,
+    "clip_start_s": 15.399999999999999,
+    "clip_end_s": 23.033
+  },
+  "198": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01270",
+    "start_s": 12.989690721649483,
+    "end_s": 20.92783505154639,
+    "clip_start_s": 11.989690721649483,
+    "clip_end_s": 21.92783505154639
+  },
+  "199": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01236",
+    "start_s": 32.35294117647059,
+    "end_s": 39.99999999999999,
+    "clip_start_s": 31.352941176470587,
+    "clip_end_s": 40.09803921568628
+  },
+  "200": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01279",
+    "start_s": 33.0,
+    "end_s": 40.0,
+    "clip_start_s": 32.0,
+    "clip_end_s": 40.2
+  },
+  "201": {
+    "kind": "unflagged_normal",
+    "clip_id": "nexar_train_01338",
+    "start_s": 17.0,
+    "end_s": 23.0,
+    "clip_start_s": 16.0,
+    "clip_end_s": 24.0
+  },
+  "202": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01219",
+    "start_s": 17.0,
+    "end_s": 21.5,
+    "clip_start_s": 16.0,
+    "clip_end_s": 22.5
+  },
+  "203": {
+    "kind": "near_miss",
+    "clip_id": "nexar_train_00210",
+    "start_s": 16.033,
+    "end_s": 21.2,
+    "clip_start_s": 15.033000000000001,
+    "clip_end_s": 22.2
+  },
+  "204": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01287",
+    "start_s": 12.5,
+    "end_s": 20.5,
+    "clip_start_s": 11.5,
+    "clip_end_s": 21.5
+  },
+  "205": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01227",
+    "start_s": 0.0,
+    "end_s": 4.0,
+    "clip_start_s": 0.0,
+    "clip_end_s": 5.0
+  },
+  "206": {
+    "kind": "near_miss",
+    "clip_id": "nexar_train_00155",
+    "start_s": 14.309999999999999,
+    "end_s": 20.721,
+    "clip_start_s": 13.309999999999999,
+    "clip_end_s": 21.721
+  },
+  "207": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01322",
+    "start_s": 26.08695652173913,
+    "end_s": 34.11371237458194,
+    "clip_start_s": 25.08695652173913,
+    "clip_end_s": 35.11371237458194
+  },
+  "208": {
+    "kind": "near_miss",
+    "clip_id": "nexar_train_00169",
+    "start_s": 15.742,
+    "end_s": 21.403,
+    "clip_start_s": 14.742,
+    "clip_end_s": 22.403
+  },
+  "209": {
+    "kind": "unflagged_normal",
+    "clip_id": "nexar_train_01305",
+    "start_s": 26.5,
+    "end_s": 32.5,
+    "clip_start_s": 25.5,
+    "clip_end_s": 33.5
+  },
+  "210": {
+    "kind": "unflagged_normal",
+    "clip_id": "nexar_train_01302",
+    "start_s": 12.0,
+    "end_s": 18.0,
+    "clip_start_s": 11.0,
+    "clip_end_s": 18.0
+  },
+  "211": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01248",
+    "start_s": 15.68627450980392,
+    "end_s": 20.19607843137255,
+    "clip_start_s": 14.68627450980392,
+    "clip_end_s": 21.19607843137255
+  },
+  "212": {
+    "kind": "near_miss",
+    "clip_id": "nexar_train_00209",
+    "start_s": 14.2,
+    "end_s": 20.033,
+    "clip_start_s": 13.2,
+    "clip_end_s": 21.033
+  },
+  "213": {
+    "kind": "unflagged_normal",
+    "clip_id": "nexar_train_01285",
+    "start_s": 30.5,
+    "end_s": 36.5,
+    "clip_start_s": 29.5,
+    "clip_end_s": 37.5
+  },
+  "214": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01305",
+    "start_s": 17.0,
+    "end_s": 23.5,
+    "clip_start_s": 16.0,
+    "clip_end_s": 24.5
+  },
+  "215": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01294",
+    "start_s": 14.754098360655739,
+    "end_s": 19.672131147540984,
+    "clip_start_s": 13.754098360655739,
+    "clip_end_s": 20.672131147540984
+  },
+  "216": {
+    "kind": "unflagged_normal",
+    "clip_id": "nexar_train_01319",
+    "start_s": 22.0,
+    "end_s": 28.0,
+    "clip_start_s": 21.0,
+    "clip_end_s": 29.0
+  },
+  "217": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01283",
+    "start_s": 36.5,
+    "end_s": 40.5,
+    "clip_start_s": 35.5,
+    "clip_end_s": 40.6
+  },
+  "218": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01341",
+    "start_s": 10.784313725490195,
+    "end_s": 15.294117647058822,
+    "clip_start_s": 9.784313725490195,
+    "clip_end_s": 16.294117647058822
+  },
+  "219": {
+    "kind": "unflagged_normal",
+    "clip_id": "nexar_train_01252",
+    "start_s": 34.0,
+    "end_s": 40.0,
+    "clip_start_s": 33.0,
+    "clip_end_s": 40.300000000000004
+  },
+  "220": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01311",
+    "start_s": 20.655737704918035,
+    "end_s": 28.032786885245905,
+    "clip_start_s": 19.655737704918035,
+    "clip_end_s": 29.032786885245905
+  },
+  "221": {
+    "kind": "unflagged_normal",
+    "clip_id": "nexar_train_01276",
+    "start_s": 33.5,
+    "end_s": 39.5,
+    "clip_start_s": 32.5,
+    "clip_end_s": 40.5
+  },
+  "222": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01326",
+    "start_s": 4.901960784313725,
+    "end_s": 12.254901960784313,
+    "clip_start_s": 3.901960784313725,
+    "clip_end_s": 13.254901960784313
+  },
+  "223": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01211",
+    "start_s": 5.5,
+    "end_s": 10.0,
+    "clip_start_s": 4.5,
+    "clip_end_s": 11.0
+  },
+  "224": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01252",
+    "start_s": 2.5,
+    "end_s": 9.5,
+    "clip_start_s": 1.5,
+    "clip_end_s": 10.5
+  },
+  "225": {
+    "kind": "unflagged_normal",
+    "clip_id": "nexar_train_01217",
+    "start_s": 10.5,
+    "end_s": 16.5,
+    "clip_start_s": 9.5,
+    "clip_end_s": 17.5
+  },
+  "226": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01321",
+    "start_s": 2.5,
+    "end_s": 8.0,
+    "clip_start_s": 1.5,
+    "clip_end_s": 9.0
+  },
+  "227": {
+    "kind": "unflagged_normal",
+    "clip_id": "nexar_train_01277",
+    "start_s": 32.0,
+    "end_s": 38.0,
+    "clip_start_s": 31.0,
+    "clip_end_s": 39.0
+  },
+  "228": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01234",
+    "start_s": 16.551724137931036,
+    "end_s": 24.517241379310345,
+    "clip_start_s": 15.551724137931036,
+    "clip_end_s": 25.517241379310345
+  },
+  "229": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01272",
+    "start_s": 8.0,
+    "end_s": 12.2,
+    "clip_start_s": 7.0,
+    "clip_end_s": 13.2
+  },
+  "230": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01343",
+    "start_s": 17.252747252747252,
+    "end_s": 23.40659340659341,
+    "clip_start_s": 16.252747252747252,
+    "clip_end_s": 24.40659340659341
+  },
+  "231": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01291",
+    "start_s": 20.650684931506852,
+    "end_s": 25.068493150684933,
+    "clip_start_s": 19.650684931506852,
+    "clip_end_s": 26.068493150684933
+  },
+  "232": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01249",
+    "start_s": 17.5,
+    "end_s": 24.0,
+    "clip_start_s": 16.5,
+    "clip_end_s": 25.0
+  },
+  "233": {
+    "kind": "near_miss",
+    "clip_id": "nexar_train_00253",
+    "start_s": 18.038,
+    "end_s": 23.877,
+    "clip_start_s": 17.038,
+    "clip_end_s": 24.877
+  },
+  "234": {
+    "kind": "flagged_normal",
+    "clip_id": "nexar_train_01248",
+    "start_s": 33.8235294117647,
+    "end_s": 39.2156862745098,
+    "clip_start_s": 32.8235294117647,
+    "clip_end_s": 40.2156862745098
+  },
+  "235": {
+    "kind": "unflagged_normal",
+    "clip_id": "nexar_train_01288",
+    "start_s": 10.5,
+    "end_s": 16.5,
+    "clip_start_s": 9.5,
+    "clip_end_s": 17.5
+  },
+  "236": {
+    "kind": "near_miss",
+    "clip_id": "nexar_train_00170",
+    "start_s": 17.0,
+    "end_s": 22.633,
+    "clip_start_s": 16.0,
+    "clip_end_s": 23.633
+  }
+}

@@ -1,0 +1,230 @@
+{
+  "items": {
+    "flagged_normal": 136,
+    "unflagged_normal": 50,
+    "near_miss": 50
+  },
+  "judge": "ollama:qwen3-vl:8b-instruct",
+  "scores": {
+    "answered": 236,
+    "arms": {
+      "flagged_normal": {
+        "n": 136,
+        "verdicts": {
+          "close_call": {
+            "k": 0,
+            "share": 0.0,
+            "ci95": [
+              0.0,
+              0.02747108156657246
+            ]
+          },
+          "hard_brake": {
+            "k": 1,
+            "share": 0.007352941176470588,
+            "ci95": [
+              0.0012991225992175122,
+              0.040473854826670055
+            ]
+          },
+          "normal": {
+            "k": 133,
+            "share": 0.9779411764705882,
+            "ci95": [
+              0.9371530197753909,
+              0.9924702110800913
+            ]
+          },
+          "cant_tell": {
+            "k": 2,
+            "share": 0.014705882352941176,
+            "ci95": [
+              0.004042106772879195,
+              0.05203276651232348
+            ]
+          }
+        },
+        "causes_of_non_conflicts": {
+          "adjacent_lane": 43,
+          "lead_braking": 26,
+          "stopped_traffic": 49,
+          "turning_vehicle": 13,
+          "cut_in": 0,
+          "pedestrian_cyclist": 9,
+          "parked_vehicle": 5,
+          "glare_night_weather": 17,
+          "camera_artifact": 0,
+          "other": 0
+        }
+      },
+      "unflagged_normal": {
+        "n": 50,
+        "verdicts": {
+          "close_call": {
+            "k": 0,
+            "share": 0.0,
+            "ci95": [
+              0.0,
+              0.07135003417431873
+            ]
+          },
+          "hard_brake": {
+            "k": 0,
+            "share": 0.0,
+            "ci95": [
+              0.0,
+              0.07135003417431873
+            ]
+          },
+          "normal": {
+            "k": 49,
+            "share": 0.98,
+            "ci95": [
+              0.8950431352816304,
+              0.9964608319110235
+            ]
+          },
+          "cant_tell": {
+            "k": 1,
+            "share": 0.02,
+            "ci95": [
+              0.0035391680889764604,
+              0.10495686471836953
+            ]
+          }
+        },
+        "causes_of_non_conflicts": {
+          "adjacent_lane": 10,
+          "lead_braking": 9,
+          "stopped_traffic": 12,
+          "turning_vehicle": 0,
+          "cut_in": 0,
+          "pedestrian_cyclist": 4,
+          "parked_vehicle": 0,
+          "glare_night_weather": 5,
+          "camera_artifact": 0,
+          "other": 2
+        }
+      },
+      "near_miss": {
+        "n": 50,
+        "verdicts": {
+          "close_call": {
+            "k": 4,
+            "share": 0.08,
+            "ci95": [
+              0.031549003255790686,
+              0.18838502545063704
+            ]
+          },
+          "hard_brake": {
+            "k": 0,
+            "share": 0.0,
+            "ci95": [
+              0.0,
+              0.07135003417431873
+            ]
+          },
+          "normal": {
+            "k": 45,
+            "share": 0.9,
+            "ci95": [
+              0.7863950966521162,
+              0.956524876008429
+            ]
+          },
+          "cant_tell": {
+            "k": 1,
+            "share": 0.02,
+            "ci95": [
+              0.0035391680889764604,
+              0.10495686471836953
+            ]
+          }
+        },
+        "causes_of_non_conflicts": {
+          "adjacent_lane": 18,
+          "lead_braking": 17,
+          "stopped_traffic": 27,
+          "turning_vehicle": 8,
+          "cut_in": 0,
+          "pedestrian_cyclist": 6,
+          "parked_vehicle": 1,
+          "glare_night_weather": 5,
+          "camera_artifact": 0,
+          "other": 0
+        }
+      }
+    },
+    "near_miss_recognised": {
+      "k": 4,
+      "share": 0.08,
+      "ci95": [
+        0.031549003255790686,
+        0.18838502545063704
+      ]
+    },
+    "flagged_vs_unflagged_close_call": {
+      "flagged": 0.0,
+      "unflagged": 0.0,
+      "difference": 0.0,
+      "fisher_p_one_sided": 1.0
+    }
+  },
+  "judge_sensitivity": {
+    "k": 4,
+    "share": 0.08,
+    "ci95": [
+      0.031549003255790686,
+      0.18838502545063704
+    ]
+  },
+  "judge_false_close_call_rate": {
+    "k": 0,
+    "share": 0.0,
+    "ci95": [
+      0.0,
+      0.07135003417431873
+    ]
+  },
+  "judge_reliable": false,
+  "flagged_close_call_observed": {
+    "k": 0,
+    "share": 0.0,
+    "ci95": [
+      0.0,
+      0.02747108156657246
+    ]
+  },
+  "flagged_close_call_corrected": null,
+  "model_beats_base_rate": {
+    "flagged": 0.0,
+    "unflagged": 0.0,
+    "difference": 0.0,
+    "fisher_p_one_sided": 1.0
+  },
+  "adjacent_lane_share_of_non_conflicts": 0.3208955223880597,
+  "top_causes": [
+    [
+      "stopped_traffic",
+      49
+    ],
+    [
+      "adjacent_lane",
+      43
+    ],
+    [
+      "lead_braking",
+      26
+    ],
+    [
+      "glare_night_weather",
+      17
+    ],
+    [
+      "turning_vehicle",
+      13
+    ]
+  ],
+  "decision": "judge NOT reliable on labelled near-misses: verdicts on false alarms are not usable (retry with a larger model, e.g. --config configs\\vlm8b.yaml)"
+}
