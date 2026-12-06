@@ -55,6 +55,9 @@ A GPU-trained XGBoost Stage 1 with one extra cue chosen by an automatic keep/dis
 large vehicles right beside the car) is equivalent on the same held-out clips - recall 0.93, early recall 0.79, 2.34 false windows/min,
 74% discarded - and trains ~18x faster ([journal](docs/WHAT_WE_DID.md) #15, #16).
 
+**Are the false alarms real?** Yes: in a blind human review, 1 of 135 false-alarm windows was a real close
+call, against 96% of labelled near-misses recognised ([journal](docs/WHAT_WE_DID.md) #20).
+
 **Finding: Stage 1 was feature-limited, not data-limited.** 6.5× more data and two bug fixes
 ([journal](docs/WHAT_WE_DID.md) #6–#8) all stayed on one trade-off curve (AUC ≈ 0.85): earlier warnings
 or fewer false windows, never both. A new *kind* of signal moved the curve itself (#9): on held-out clips,
@@ -114,7 +117,7 @@ frame; the expensive vision-language reasoning runs **only** on verified anomaly
 conda create -n sotif python=3.11 -y && conda activate sotif
 pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
 pip install -e ".[detect,dev]"
-pytest -q                     # 73 passing
+pytest -q                     # 163 passing
 sotif-miner demo              # synthetic end-to-end, CPU, no weights/data
 ```
 
@@ -150,8 +153,14 @@ Full step-by-step (Windows, including the held-out protocol and Phase 4): [`RUN_
   vs. 55 / 24 / 9 / 8 / 3 % (behaviour / inconclusive / occlusion / perception gap / optical). The rules
   read the same telemetry that fired the window (TTC ≤ 2 s or strong ego-path looming → AGENT_BEHAVIOR),
   so a card says *why* the miner flagged a moment, not that a near-miss happened, and the taxonomy groups
-  triggers rather than verified failures. Whether false-alarm windows are unlabelled close calls needs
-  human review.
+  triggers rather than verified failures.
+- **The false alarms are real (blind human review, journal #20).** 236 shuffled, anonymous clips: the reviewer
+  recognised 96% of labelled near-misses and called 0% of random normal driving a close call, but only **1 of
+  135** false-alarm windows (0.7% [0, 4]) was a real close call; 13% were the car's own hard braking with no
+  conflict, 85% normal driving. So Nexar's normal clips are clean and ~2 false windows/min is a true error rate,
+  not label noise. No visible cause is enriched in false alarms (adjacent-lane traffic 37% vs 33% in random
+  driving), so lane-relative cues are not worth building. The local 8B VLM judge agreed with the human at
+  kappa 0.07 - it cannot replace this review.
 - **Localizer, not a clip classifier:** 78% of normal-driving clips still get at least one window (down
   from 93%). The value is in narrowing each clip to a few seconds (75% of video discarded, ~2 false
   windows/min), not in declaring whole clips safe.
