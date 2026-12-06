@@ -903,7 +903,7 @@ def autoresearch_eval(
         device: str | None = typer.Option(None, help="xgboost device: cuda (GPU, default) or cpu"),
         tests: bool = typer.Option(True, help="Run the fast guard tests first")):
     """Referee for the autoresearch loop: score mining/experimental.py, decide KEEP/DISCARD, log it."""
-    from .eval.autoresearch import decide, evaluate, git_commit, record, run_tests
+    from .eval.autoresearch import decide, evaluate, git_commit, load_oof, record, run_tests
 
     repo = Path(__file__).resolve().parents[2]
     cfg = _apply_gbm(load_config(config), gbm, device)
@@ -919,18 +919,25 @@ def autoresearch_eval(
             typer.echo(f"VERDICT: CRASH (guard tests failed: {tail})")
             raise typer.Exit(1)
     try:
+        best_oof = load_oof(state / "best_oof.npz") if best else None
         r = evaluate(run, perception, root, cfg, tuple(range(seeds)), workers=workers,
-                     heldout=heldout, log=typer.echo)
+                     heldout=heldout, best_oof=best_oof, log=typer.echo)
     except Exception as e:  # noqa: BLE001 - a broken experiment is logged as a crash, not a traceback
         record(state, commit, None, "CRASH", f"{type(e).__name__}: {e}", desc)
         typer.echo(f"VERDICT: CRASH ({type(e).__name__}: {e})")
         raise typer.Exit(1) from e
-    verdict, reason = decide(best, r)
+    verdict, reason = decide(best, r, paired=r.get("paired"))
+    if best and r.get("paired") is None:
+        reason += " (no paired check: best has no stored predictions; score the best commit once with a fresh --state)"
     record(state, commit, r, verdict, reason, desc)
     typer.echo("---")
     for k in ("auc_mean", "auc_std", "fw_per_min", "recall", "early_recall", "compression", "within_clip_auc",
               "threshold", "n_features", "seconds"):
         typer.echo(f"{k}: {r[k]:.4f}" if isinstance(r[k], float) else f"{k}: {r[k]}")
+    if r.get("paired"):
+        pr = r["paired"]
+        typer.echo(f"paired_gain: {pr['gain']:+.4f} (95% CI {pr['ci95'][0]:+.4f}, {pr['ci95'][1]:+.4f}; "
+                   f"{pr['n_clips']} clips, {pr['n_boot']} draws)")
     if best:
         typer.echo(f"best_so_far: auc {best['auc_mean']:.4f} fw/min {best['fw_per_min']:.2f} "
                    f"within {best['within_clip_auc']:.3f} ({best.get('commit')})")
@@ -968,9 +975,11 @@ def autoresearch_sweep(
     r = sweep(run, perception, root, cfg, state, [x.strip() for x in only.split(",") if x.strip()],
               tuple(range(seeds)), workers=workers, heldout=heldout, repo=repo, log=typer.echo)
     b0, b = r["baseline"], r["best"]
-    typer.echo(f"\n{'cue':24s} {'verdict':8s} {'AUC':>7s} {'+-':>6s} {'fw/min':>7s} {'within':>7s}")
+    typer.echo(f"\n{'cue':24s} {'verdict':8s} {'AUC':>7s} {'+-':>6s} {'paired gain [95% CI]':>28s} "
+               f"{'fw/min':>7s} {'within':>7s}")
     for x in r["rounds"]:
-        typer.echo(f"{x['cue']:24s} {x['verdict']:8s} {x['auc_mean']:7.4f} {x['auc_std']:6.4f} "
+        ci = f"{x['paired_gain']:+.4f} [{x['paired_ci95'][0]:+.4f}, {x['paired_ci95'][1]:+.4f}]"
+        typer.echo(f"{x['cue']:24s} {x['verdict']:8s} {x['auc_mean']:7.4f} {x['auc_std']:6.4f} {ci:>28s} "
                    f"{x['fw_per_min']:7.2f} {x['within_clip_auc']:7.3f}")
     typer.echo(f"\nbaseline: AUC {b0['auc_mean']:.4f}, {b0['fw_per_min']:.2f} false windows/min, within {b0['within_clip_auc']:.3f}")
     typer.echo(f"best:     AUC {b['auc_mean']:.4f}, {b['fw_per_min']:.2f} false windows/min, within {b['within_clip_auc']:.3f}")
