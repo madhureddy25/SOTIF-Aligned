@@ -324,6 +324,14 @@ python -c "import xgboost; print(xgboost.__version__, xgboost.build_info().get('
 sotif-miner autoresearch-sweep --run D:/work/sotif-miner/runs/nexar_v6 --perception D:/work/sotif-miner/runs/nexar_v4 --root D:/data/nexar --heldout D:/work/sotif-miner/runs/nexar_heldout --gbm xgboost
 ```
 Its round 0 is the XGBoost baseline; compare it with the scikit-learn baseline (AUC 0.9168) before switching models.
+
+**Paired keep rule (re-check).** The referee now also requires the AUC gain to survive a paired clip bootstrap
+(the 95% interval of the gain over resampled clips must lie above zero); the table shows it per cue. To re-judge
+the 13 catalog cues under the stricter rule without touching the working model, use a fresh state folder and
+`--no-write` (~45 min on the GPU):
+```
+sotif-miner autoresearch-sweep --run D:/work/sotif-miner/runs/nexar_v8 --perception D:/work/sotif-miner/runs/nexar_v4 --root D:/data/nexar --heldout D:/work/sotif-miner/runs/nexar_heldout --gbm xgboost --state autoresearch/state_paired --no-write
+```
 `refeature` now uses all CPU cores (`--workers`), and z-scores are vectorised and built once per clip in
 cross-validation (identical numbers, tested).
 
