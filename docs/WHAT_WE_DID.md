@@ -297,6 +297,33 @@ This is the part that makes the results credible — we did not paper over anyth
     fine-tuned model is worth it for corner-case detection, not for this mining task. Not tested: fine-tuning
     on Nexar-like near-miss frames (CODA is Asian/European urban scenes with sparse corner objects).
 
+20. **Human blind review: the false alarms are real false alarms, not hidden close calls.** One reviewer (the
+    project author) judged all 236 clips of the #14 audit blind - shuffled, anonymously named, answer key unopened
+    until scoring; 233 answered: the 136 windows the v6 model fired on 100 held-out *normal* clips, 50 random
+    windows of the same clips it did not fire on, and 50 windows around the *labelled* event of near-miss clips.
+    - **The reviewer is reliable:** 96% [87, 99] of the labelled near-misses called close calls (pre-set bar 70%),
+      0% [0, 7] of random normal driving.
+    - **False alarms:** 1 of 135 judged a close call - 0.7% [0, 4] (0.8% after correcting for the reviewer's own
+      error rates); 13% [9, 20] hard braking with no other road user in conflict; 85% normal driving. Close calls
+      in false alarms vs random normal driving: +0.01, one-sided Fisher p = 0.74 - the model does not find
+      unlabelled close calls above the base rate.
+    - **Hard braking without conflict** is more common in false alarms than in random normal driving (13% vs 4%,
+      p = 0.06): part of the false alarms are the model reacting to the car's own braking.
+    - **The local 8B judge on the same clips:** 8% of near-misses recognised, agreement with the human
+      kappa = 0.07 (0.12 for close call vs not) - confirms #14: a local VLM cannot replace this review.
+
+    Reading: Nexar's normal clips are clean (at most ~4% of the false windows hide a close call), so the
+    ~2.1-2.3 false windows/min of the current models are genuine false alarms - reducing them is the real remaining
+    work, not a labelling artefact - and the held-out precision numbers stand as reported. Near-misses are visually
+    obvious to a person (96%), so the task is answerable from video; a stronger video judge is plausible, the
+    local ones are not. Cause tags: the pre-set rule (adjacent lane in >= 30% of flagged non-conflicts -> build
+    lane-relative cues) is met at 37%, but tags were multi-select and frequent for everything (cut-in 46%,
+    turning vehicle 41%, adjacent lane 37%, parked vehicle 32%, stopped traffic 27%), and #15 found every
+    track-based lane proxy within noise. The rule is met on paper; whether adjacent-lane traffic is *enriched* in
+    false alarms relative to random normal driving (`runs/review_scores.json`, unflagged arm) decides whether lane
+    cues are worth building. Limits: one reviewer (no inter-rater agreement); these are the v6 model's false alarms (v8
+    fires at a similar rate on the same clips, 2.3 vs 2.3 false windows/min, but not necessarily on the same moments).
+
 Each fix is a separate commit with the evidence in its message.
 
 ---
@@ -314,9 +341,8 @@ Each fix is a separate commit with the evidence in its message.
 
 - **Phase 4, open controls:** the Nexar re-mine (#18) and the size control (#19) are done. Forgetting on
   general scenes (COCO val2017) is not measured.
-- **Human review of false alarms:** clip markers and absolute levels are ruled out as their cause (#11),
-  and diagnosis cannot separate them from events (#12). Label ~30 false-alarm windows by eye (real close
-  call / normal driving) to estimate label noise in Nexar's normal clips.
+- **Second reviewer:** the human review (#20) has one reviewer; a second person on the same page would give
+  inter-rater agreement. The lane-cue decision waits on the cause enrichment check in #20.
 - **Independent root-cause check:** the taxonomy groups *why windows fired* (#12, #13); validating causes
   needs labels the rules do not read — human review or CARLA counterfactuals.
 - **Lane-relative cues (Phase B):** lane position needs pixels the perception cache does not keep; a

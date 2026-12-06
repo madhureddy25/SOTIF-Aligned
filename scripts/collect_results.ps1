@@ -45,7 +45,13 @@ $items = @(
     @{ src = "coda_eval\base_medium.json";               dst = "metrics\coda\" },
     @{ src = "coda_eval\ft_small.json";                  dst = "metrics\coda\" },
     @{ src = "coda_eval\compare_*.json";                 dst = "metrics\coda\" },
-    @{ src = "closed_loop*.json";                        dst = "metrics\closed_loop\" }
+    @{ src = "closed_loop*.json";                        dst = "metrics\closed_loop\" },
+    # blind false-alarm review (journal #14, #20): answer key, judges' verdicts, scores; copy the human export
+    # (Downloads\review_answers_<name>.csv) into results\review\ by hand
+    @{ src = "review_scores.json";                       dst = "review\" },
+    @{ src = "nexar_heldout_v6_drop\review_key.json";    dst = "review\" },
+    @{ src = "nexar_heldout_v6_drop\review_judge*.csv";  dst = "review\" },
+    @{ src = "nexar_heldout_v6_drop\false_alarm_audit*.json"; dst = "review\" }
 )
 
 $copied = 0; $bytes = 0
