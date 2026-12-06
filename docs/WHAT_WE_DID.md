@@ -316,13 +316,21 @@ This is the part that makes the results credible — we did not paper over anyth
     ~2.1-2.3 false windows/min of the current models are genuine false alarms - reducing them is the real remaining
     work, not a labelling artefact - and the held-out precision numbers stand as reported. Near-misses are visually
     obvious to a person (96%), so the task is answerable from video; a stronger video judge is plausible, the
-    local ones are not. Cause tags: the pre-set rule (adjacent lane in >= 30% of flagged non-conflicts -> build
-    lane-relative cues) is met at 37%, but tags were multi-select and frequent for everything (cut-in 46%,
-    turning vehicle 41%, adjacent lane 37%, parked vehicle 32%, stopped traffic 27%), and #15 found every
-    track-based lane proxy within noise. The rule is met on paper; whether adjacent-lane traffic is *enriched* in
-    false alarms relative to random normal driving (`runs/review_scores.json`, unflagged arm) decides whether lane
-    cues are worth building. Limits: one reviewer (no inter-rater agreement); these are the v6 model's false alarms (v8
-    fires at a similar rate on the same clips, 2.3 vs 2.3 false windows/min, but not necessarily on the same moments).
+    local ones are not.
+
+    *Cause enrichment (decides the lane question).* The pre-set rule (adjacent lane in >= 30% of flagged
+    non-conflicts -> build lane-relative cues) is met at 37%, but the same tag is almost as common in random normal
+    driving: **37% vs 33%** (one-sided Fisher p = 0.39). Tags were multi-select (2.3 vs 2.2 per clip) and none is
+    clearly enriched in false alarms: turning vehicle 41% vs 27% (p = 0.06, the only near-miss of significance, and
+    not significant across 10 tags), parked vehicle 32% vs 23% (p = 0.17), cut-in 46% vs 40% (p = 0.27); lead
+    braking, stopped traffic and glare are *less* common in false alarms. Windows are clustered in 80 clips, so
+    these p-values are, if anything, optimistic. Decision: **no lane-relative cues** - adjacent-lane traffic is
+    ordinary background, not what makes the model fire, which agrees with #15 (every lane proxy within noise).
+    The false alarms have no single visible cause a reviewer can name; the clearer lever is the 13% that are the
+    car's own hard braking without a conflict.
+
+    Limits: one reviewer (no inter-rater agreement); these are the v6 model's false alarms (v8 fires at a similar
+    rate on the same clips, 2.3 vs 2.3 false windows/min, but not necessarily on the same moments).
 
 Each fix is a separate commit with the evidence in its message.
 
@@ -342,7 +350,7 @@ Each fix is a separate commit with the evidence in its message.
 - **Phase 4, open controls:** the Nexar re-mine (#18) and the size control (#19) are done. Forgetting on
   general scenes (COCO val2017) is not measured.
 - **Second reviewer:** the human review (#20) has one reviewer; a second person on the same page would give
-  inter-rater agreement. The lane-cue decision waits on the cause enrichment check in #20.
+  inter-rater agreement.
 - **Independent root-cause check:** the taxonomy groups *why windows fired* (#12, #13); validating causes
   needs labels the rules do not read — human review or CARLA counterfactuals.
 - **Lane-relative cues (Phase B):** lane position needs pixels the perception cache does not keep; a
