@@ -117,7 +117,7 @@ frame; the expensive vision-language reasoning runs **only** on verified anomaly
 conda create -n sotif python=3.11 -y && conda activate sotif
 pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
 pip install -e ".[detect,dev]"
-pytest -q                     # 166 passing
+pytest -q                     # 169 passing
 sotif-miner demo              # synthetic end-to-end, CPU, no weights/data
 ```
 
@@ -197,7 +197,7 @@ src/sotif_miner/
   eval/        mining · bootstrap CIs · closed-loop · CODA scoring
   report.py    self-contained HTML deliverable
   cli.py       mine · diagnose · taxonomy · train-stage1 · report · export-manifest · finetune · eval-closed-loop · coda-prepare · coda-eval · coda-compare
-tests/         166 CPU tests (gpu/network tests opt-in)
+tests/         169 CPU tests (gpu/network tests opt-in)
 ```
 
 ---

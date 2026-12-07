@@ -262,12 +262,13 @@ def test_operating_point_table_matches_evaluate_train(cfg):
     import copy
     from pathlib import Path
 
+    from test_learned import _recs
+
     from sotif_miner.datasets.nexar import NexarClip
     from sotif_miner.eval.autoresearch import THRESHOLDS, operating_point
     from sotif_miner.eval.nexar_eval import ClipResult, evaluate_train
     from sotif_miner.mining.learned import learned_samples
     from sotif_miner.mining.scorer import slice_windows
-    from test_learned import _recs
 
     recs = _recs(10, 10)
     rng = np.random.default_rng(4)
