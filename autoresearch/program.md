@@ -27,9 +27,12 @@ Then read the last ~15 lines of `autoresearch/state/run.log`; the final line is 
 - Primary: `auc_mean` (step-level out-of-fold AUC over 3 fold/seed draws), noise = `auc_std`.
 - KEEP only if the gain beats max(0.002, 2 x std), the gain survives a **paired clip bootstrap** (clips resampled,
   both models scored on the same draw, 1,000 draws; the 95% interval of the AUC gain must lie above zero - the
-  fold spread alone misses which clips happened to be drawn), false windows/min do not rise by > 0.15,
+  fold spread alone misses which clips happened to be drawn), false windows/min do not clearly rise (vetoed only
+  when the rise is > 0.15 AND its paired-bootstrap 95% interval lies above zero; each model at its own threshold,
+  re-chosen on every draw - a single operating point moves by ~0.3/min on its own),
   within-clip AUC (the confound guardrail) does not fall by > 0.01, recall 0.9 is still reachable, and the guard
-  tests pass. The referee stores the best model's predictions (`best_oof.npz`) for the next paired check.
+  tests pass. Guardrails use the seed-averaged predictions. The referee stores the best model's predictions (`best_oof.npz`)
+  for the next paired check.
 - Simplicity: an equal score with less code is a win; removing a cue that does nothing is a valid experiment.
 
 ## Setup (once)

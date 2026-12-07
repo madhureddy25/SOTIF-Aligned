@@ -332,6 +332,13 @@ the 13 catalog cues under the stricter rule without touching the working model, 
 ```
 sotif-miner autoresearch-sweep --run D:/work/sotif-miner/runs/nexar_v8 --perception D:/work/sotif-miner/runs/nexar_v4 --root D:/data/nexar --heldout D:/work/sotif-miner/runs/nexar_heldout --gbm xgboost --state autoresearch/state_paired --no-write
 ```
+**Paired false-windows check (re-check).** False windows/min at a single operating point jumps by ~0.3/min on
+its own (the threshold grid is coarse), so a rise now vetoes a cue only when it is > 0.15/min *and* its paired
+bootstrap interval lies above zero; guardrails use the seed-averaged predictions. Re-check the one cue that
+passed the paired AUC test (~7 min on the GPU; reuses the cue cache, writes nothing):
+```
+sotif-miner autoresearch-sweep --run D:/work/sotif-miner/runs/nexar_v8 --perception D:/work/sotif-miner/runs/nexar_v4 --root D:/data/nexar --heldout D:/work/sotif-miner/runs/nexar_heldout --gbm xgboost --state autoresearch/state_paired --only z.edge_close_vehicles --no-write
+```
 `refeature` now uses all CPU cores (`--workers`), and z-scores are vectorised and built once per clip in
 cross-validation (identical numbers, tested).
 

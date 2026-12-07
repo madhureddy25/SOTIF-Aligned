@@ -926,7 +926,7 @@ def autoresearch_eval(
         record(state, commit, None, "CRASH", f"{type(e).__name__}: {e}", desc)
         typer.echo(f"VERDICT: CRASH ({type(e).__name__}: {e})")
         raise typer.Exit(1) from e
-    verdict, reason = decide(best, r, paired=r.get("paired"))
+    verdict, reason = decide(best, r, paired=r.get("paired"), paired_fw=r.get("paired_fw"))
     if best and r.get("paired") is None:
         reason += " (no paired check: best has no stored predictions; score the best commit once with a fresh --state)"
     record(state, commit, r, verdict, reason, desc)
@@ -938,6 +938,9 @@ def autoresearch_eval(
         pr = r["paired"]
         typer.echo(f"paired_gain: {pr['gain']:+.4f} (95% CI {pr['ci95'][0]:+.4f}, {pr['ci95'][1]:+.4f}; "
                    f"{pr['n_clips']} clips, {pr['n_boot']} draws)")
+    if r.get("paired_fw"):
+        pf = r["paired_fw"]
+        typer.echo(f"paired_fw_change: {pf['change']:+.2f}/min (95% CI {pf['ci95'][0]:+.2f}, {pf['ci95'][1]:+.2f})")
     if best:
         typer.echo(f"best_so_far: auc {best['auc_mean']:.4f} fw/min {best['fw_per_min']:.2f} "
                    f"within {best['within_clip_auc']:.3f} ({best.get('commit')})")
@@ -976,11 +979,12 @@ def autoresearch_sweep(
               tuple(range(seeds)), workers=workers, heldout=heldout, repo=repo, log=typer.echo)
     b0, b = r["baseline"], r["best"]
     typer.echo(f"\n{'cue':24s} {'verdict':8s} {'AUC':>7s} {'+-':>6s} {'paired gain [95% CI]':>28s} "
-               f"{'fw/min':>7s} {'within':>7s}")
+               f"{'fw/min':>7s} {'fw change [95% CI]':>22s} {'within':>7s}")
     for x in r["rounds"]:
         ci = f"{x['paired_gain']:+.4f} [{x['paired_ci95'][0]:+.4f}, {x['paired_ci95'][1]:+.4f}]"
+        fci = f"{x['fw_change']:+.2f} [{x['fw_change_ci95'][0]:+.2f}, {x['fw_change_ci95'][1]:+.2f}]"
         typer.echo(f"{x['cue']:24s} {x['verdict']:8s} {x['auc_mean']:7.4f} {x['auc_std']:6.4f} {ci:>28s} "
-                   f"{x['fw_per_min']:7.2f} {x['within_clip_auc']:7.3f}")
+                   f"{x['fw_per_min']:7.2f} {fci:>22s} {x['within_clip_auc']:7.3f}")
     typer.echo(f"\nbaseline: AUC {b0['auc_mean']:.4f}, {b0['fw_per_min']:.2f} false windows/min, within {b0['within_clip_auc']:.3f}")
     typer.echo(f"best:     AUC {b['auc_mean']:.4f}, {b['fw_per_min']:.2f} false windows/min, within {b['within_clip_auc']:.3f}")
     typer.echo(f"kept cues: {r['kept'] or 'none'}")

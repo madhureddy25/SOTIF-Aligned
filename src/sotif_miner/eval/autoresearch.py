@@ -9,7 +9,8 @@ feature set + experimental cues) with 5-fold CV over the training clips for seve
 
 `decide` keeps a change only if AUC beats the best kept result by more than the noise, the gain holds up under a
 paired clip bootstrap (resample clips, score both models on the same draw; the 95% interval of the AUC gain must
-exclude zero), false windows do not rise and the within-clip AUC does not fall. The fold/seed spread alone misses
+exclude zero), false windows do not clearly rise (a paired bootstrap of the change, each model at its own threshold)
+and the within-clip AUC does not fall. Guardrails use the seed-averaged predictions. The fold/seed spread alone misses
 the noise from *which* clips were drawn, which is several times larger. The 200 held-out clips are refused
 outright; they are scored once, at the end.
 """
@@ -196,30 +197,106 @@ def within_clip_auc(recs: list[dict], oof: dict, pre_s: float = 1.5, post_s: flo
     return stratified_auc(strata)[0]
 
 
-def operating_point(recs: list[dict], oof: dict, cfg: dict, clips: dict, target_recall: float = 0.9) -> dict:
-    """Same threshold rule as train-stage1: most video discarded among thresholds with recall >= target."""
-    from ..eval.nexar_eval import ClipResult, evaluate_train
+def _op_table(recs: list[dict], oof: dict, cfg: dict, clips: dict) -> dict:
+    """Per threshold and clip, what the operating point is made of: detected (positive clips), false windows and
+    minutes (normal clips), seconds covered. Lets the operating point be re-chosen on any bootstrap draw."""
+    from ..eval.nexar_eval import ClipResult
     from ..mining.learned import learned_samples
     from ..mining.scorer import slice_windows
 
-    rows = []
-    for thr in THRESHOLDS:
+    use = [r for r in recs if r["clip_id"] in clips and r["clip_id"] in oof]
+    T, n = len(THRESHOLDS), len(use)
+    hit, early, nwin, cov = (np.zeros((T, n)) for _ in range(4))
+    for ti, thr in enumerate(THRESHOLDS):
         c2 = copy.deepcopy(cfg)
         c2["mining"]["t_on"], c2["mining"]["t_off"] = thr, thr * 0.7
-        res = []
-        for r in recs:
+        for ci, r in enumerate(use):
             s = learned_samples(r["features"], oof[r["clip_id"]], c2)
             w = slice_windows(s, [set(i) for i in r.get("implicated", [])], c2, r["fps"], r.get("last_frame", 0),
                               r["clip_id"])
-            if r["clip_id"] in clips:
-                res.append(ClipResult(clips[r["clip_id"]], s, w, r["duration_s"]))
-        rows.append((thr, evaluate_train(res)))
-    ok = [(t, m) for t, m in rows if m["recall"] >= target_recall]
-    thr, m = max(ok, key=lambda x: x[1]["compression"] or 0) if ok else max(
-        rows, key=lambda x: (x[1]["recall"], x[1]["compression"] or 0))
-    return {"threshold": thr, "recall": m["recall"], "early_recall": m["early_recall_before_alert"],
-            "fw_per_min": m["negative_windows_per_minute"], "compression": m["compression"],
-            "normal_clips_flagged": m["negative_clip_false_alarm_rate"], "target_met": bool(ok)}
+            res = ClipResult(clips[r["clip_id"]], s, w, r["duration_s"])
+            hit[ti, ci], early[ti, ci], nwin[ti, ci], cov[ti, ci] = _clip_parts(res)
+    return {"clip_ids": [r["clip_id"] for r in use], "pos": np.array([bool(clips[r["clip_id"]].positive) for r in use]),
+            "dur": np.array([float(r["duration_s"]) for r in use]), "hit": hit, "early": early, "nwin": nwin,
+            "cov": cov}
+
+
+def _clip_parts(res) -> tuple[float, float, float, float]:
+    """One clip at one threshold, counted exactly as evaluate_train counts it."""
+    from ..eval.nexar_eval import _covered_seconds, _win_span
+
+    cov = _covered_seconds(res)
+    if not res.clip.positive:
+        return 0.0, 0.0, float(len(res.windows)), cov
+    ev, al = res.clip.event_in_clip_s(), res.clip.alert_in_clip_s()
+    if ev is None:
+        return 0.0, 0.0, 0.0, cov
+    al = al if al is not None else ev
+    hit = early = False
+    for w in res.windows:
+        s, e, on = _win_span(w)
+        if s <= ev + 1.0 and e >= al - 1.0:
+            hit = True
+            early = early or on <= al + 1e-6
+    return float(hit), float(early), 0.0, cov
+
+
+def _op_pick(tab: dict, w: np.ndarray, target_recall: float = 0.9) -> tuple[int, np.ndarray]:
+    """Index of the operating threshold under clip weights `w` (train-stage1's rule: most video discarded among
+    thresholds with recall >= target, else the best recall), plus the per-threshold false windows/min."""
+    pos, dur = tab["pos"], tab["dur"]
+    recall = (tab["hit"] * (w * pos)).sum(1) / max((w * pos).sum(), 1e-12)
+    neg_min = (w * ~pos * dur).sum() / 60.0
+    fw = (tab["nwin"] * (w * ~pos)).sum(1) / neg_min if neg_min else np.full(len(recall), np.nan)
+    comp = 1.0 - (tab["cov"] * w).sum(1) / max((w * dur).sum(), 1e-12)
+    ok = np.flatnonzero(recall >= target_recall - 1e-12)
+    if len(ok):
+        return int(ok[np.argmax(comp[ok])]), fw
+    return int(max(range(len(recall)), key=lambda i: (recall[i], comp[i]))), fw
+
+
+def operating_point(recs: list[dict], oof: dict, cfg: dict, clips: dict, target_recall: float = 0.9,
+                    table: dict | None = None) -> dict:
+    """Same threshold rule as train-stage1: most video discarded among thresholds with recall >= target."""
+    tab = table if table is not None else _op_table(recs, oof, cfg, clips)
+    pos, dur, ones = tab["pos"], tab["dur"], np.ones(len(tab["dur"]))
+    i, fw = _op_pick(tab, ones, target_recall)
+    n_pos, neg = max(int(pos.sum()), 1), ~pos
+    return {"threshold": THRESHOLDS[i], "recall": float(tab["hit"][i].sum() / n_pos),
+            "early_recall": float(tab["early"][i].sum() / n_pos), "fw_per_min": float(fw[i]),
+            "compression": float(1.0 - tab["cov"][i].sum() / dur.sum()),
+            "normal_clips_flagged": float((tab["nwin"][i][neg] > 0).sum() / max(int(neg.sum()), 1)),
+            "target_met": bool(tab["hit"][i].sum() / n_pos >= target_recall - 1e-12)}
+
+
+def paired_fw_change(tab_a: dict, tab_b: dict, n_boot: int = 1000, seed: int = 0) -> dict:
+    """False windows/min of b minus a on the same clips, each model at its own operating threshold, with a 95%
+    interval from a paired clip bootstrap (classes resampled separately; the threshold is re-chosen on every draw,
+    so the jumpiness of the threshold grid is part of the interval)."""
+    ids = [c for c in tab_a["clip_ids"] if c in set(tab_b["clip_ids"])]
+    ia = {c: k for k, c in enumerate(tab_a["clip_ids"])}
+    ib = {c: k for k, c in enumerate(tab_b["clip_ids"])}
+    ka, kb = np.array([ia[c] for c in ids], dtype=int), np.array([ib[c] for c in ids], dtype=int)
+    def sub(t: dict, k: np.ndarray) -> dict:
+        return {**{x: t[x][:, k] for x in ("hit", "early", "nwin", "cov")}, "pos": t["pos"][k], "dur": t["dur"][k]}
+
+    a, b = sub(tab_a, ka), sub(tab_b, kb)
+
+    def diff(w):
+        i, fa = _op_pick(a, w)
+        j, fb = _op_pick(b, w)
+        return fb[j] - fa[i]
+
+    n = len(ids)
+    change = diff(np.ones(n))
+    rng = np.random.default_rng(seed)
+    P, N = np.flatnonzero(a["pos"]), np.flatnonzero(~a["pos"])
+    diffs = np.empty(n_boot)
+    for k in range(n_boot):
+        w = (np.bincount(rng.choice(P, len(P)), minlength=n) + np.bincount(rng.choice(N, len(N)), minlength=n))
+        diffs[k] = diff(w.astype(float))
+    lo, hi = np.nanpercentile(diffs, [2.5, 97.5])
+    return {"change": float(change), "ci95": [float(lo), float(hi)], "n_boot": n_boot, "n_clips": n}
 
 
 def evaluate(run: Path, perception: Path, root: Path, cfg: dict, seeds: tuple[int, ...] = (0, 1, 2),
@@ -238,6 +315,7 @@ def evaluate(run: Path, perception: Path, root: Path, cfg: dict, seeds: tuple[in
     r = score_names(recs, cfg, clips, select_names("markers"), seeds, folds, log)
     if best_oof is not None:
         r["paired"] = paired_auc_gain(recs, best_oof, r["_oof"], n_boot)
+        r["paired_fw"] = paired_fw_change(_op_table(recs, best_oof, cfg, clips), r["_op_table"], n_boot)
     return {**r, "experimental": sorted(EXP_FEATURES), "seconds": round(time.time() - t0, 1)}
 
 
@@ -247,24 +325,26 @@ def score_names(recs: list[dict], cfg: dict, clips: dict, names: list[str], seed
     from ..mining.learned import cross_validate
 
     t0 = time.time()
-    aucs, oof0, total = [], None, None
+    aucs, total = [], None
     for s in seeds:
         oof = cross_validate(recs, cfg, False, folds, seed=s, names=names)
         aucs.append(step_auc(recs, oof))
-        oof0 = oof0 or oof
         total = oof if total is None else {k: total[k] + oof[k] for k in total}
         log(f"  seed {s}: step AUC {aucs[-1]:.4f} ({time.time() - t0:.0f} s)")
-    op = operating_point(recs, oof0, cfg, clips)
+    avg = {k: v / len(seeds) for k, v in total.items()}  # seed-averaged: less noisy guardrails, paired bootstraps
+    table = _op_table(recs, avg, cfg, clips)
+    op = operating_point(recs, avg, cfg, clips, table=table)
     return {"auc_mean": float(np.mean(aucs)), "auc_std": float(np.std(aucs, ddof=1)) if len(aucs) > 1 else 0.0,
-            "aucs": aucs, **op, "within_clip_auc": within_clip_auc(recs, oof0), "n_features": len(names),
-            "n_clips": len(recs), "seconds": round(time.time() - t0, 1),
-            "_oof": {k: v / len(seeds) for k, v in total.items()}}  # seed-averaged, for the paired bootstrap
+            "aucs": aucs, **op, "within_clip_auc": within_clip_auc(recs, avg), "n_features": len(names),
+            "n_clips": len(recs), "seconds": round(time.time() - t0, 1), "_oof": avg, "_op_table": table}
 
 
 def decide(best: dict | None, new: dict, min_gain: float = 0.002, fw_slack: float = 0.15,
-           within_slack: float = 0.01, paired: dict | None = None) -> tuple[str, str]:
+           within_slack: float = 0.01, paired: dict | None = None, paired_fw: dict | None = None) -> tuple[str, str]:
     """KEEP or DISCARD with the reason. The first result is the baseline and is always kept. `paired` is
-    paired_auc_gain(best, new): when given, a KEEP also needs its 95% interval to lie above zero."""
+    paired_auc_gain(best, new): when given, a KEEP also needs its 95% interval to lie above zero. `paired_fw` is
+    paired_fw_change(best, new): when given, false windows veto only a rise that is both above the slack and real
+    (95% interval above zero) - a single operating point on a coarse threshold grid moves by more than the slack."""
     if best is None:
         return "KEEP", "baseline"
     noise = max(min_gain, 2 * max(best.get("auc_std", 0.0), new.get("auc_std", 0.0)))
@@ -276,13 +356,19 @@ def decide(best: dict | None, new: dict, min_gain: float = 0.002, fw_slack: floa
     if paired is not None and not paired["ci95"][0] > 0:
         return "DISCARD", (f"AUC gain {gain:+.4f} beats fold noise but not clip resampling: paired gain "
                            f"{paired['gain']:+.4f}, 95% CI [{paired['ci95'][0]:+.4f}, {paired['ci95'][1]:+.4f}]")
-    if new["fw_per_min"] > best["fw_per_min"] + fw_slack:
+    if paired_fw is not None:
+        if paired_fw["change"] > fw_slack and paired_fw["ci95"][0] > 0:
+            return "DISCARD", (f"false windows/min rose {paired_fw['change']:+.2f}, paired 95% CI "
+                               f"[{paired_fw['ci95'][0]:+.2f}, {paired_fw['ci95'][1]:+.2f}]")
+    elif new["fw_per_min"] > best["fw_per_min"] + fw_slack:
         return "DISCARD", f"false windows/min rose {best['fw_per_min']:.2f} -> {new['fw_per_min']:.2f}"
     if new["within_clip_auc"] < best["within_clip_auc"] - within_slack:
         return "DISCARD", (f"within-clip AUC fell {best['within_clip_auc']:.3f} -> {new['within_clip_auc']:.3f} "
                            "(gain likely from clip-level shortcuts)")
     ci = (f"; paired 95% CI [{paired['ci95'][0]:+.4f}, {paired['ci95'][1]:+.4f}]" if paired is not None
           else "; no paired check")
+    if paired_fw is not None:
+        ci += f"; fw/min change {paired_fw['change']:+.2f} [{paired_fw['ci95'][0]:+.2f}, {paired_fw['ci95'][1]:+.2f}]"
     return "KEEP", (f"AUC {gain:+.4f} > noise {noise:.4f}{ci}; fw/min {new['fw_per_min']:.2f}; "
                     f"within {new['within_clip_auc']:.3f}")
 
@@ -439,11 +525,13 @@ def sweep(run: Path, perception: Path, root: Path, cfg: dict, state: Path, only:
         log(f"round {i}/{len(candidates)}: + {cue}  (kept so far: {kept or 'none'})")
         r = score_names(recs, cfg, clips, base + kept + [cue], seeds, folds, log)
         paired = paired_auc_gain(recs, best["_oof"], r["_oof"], n_boot)
-        verdict, reason = decide(best, r, paired=paired)
+        pfw = paired_fw_change(best["_op_table"], r["_op_table"], n_boot)
+        verdict, reason = decide(best, r, paired=paired, paired_fw=pfw)
         record(state, commit, r, verdict, reason, f"sweep: add {cue}")
         rounds.append({"cue": cue, "verdict": verdict, "reason": reason, "auc_mean": r["auc_mean"],
                        "auc_std": r["auc_std"], "fw_per_min": r["fw_per_min"], "within_clip_auc": r["within_clip_auc"],
-                       "paired_gain": paired["gain"], "paired_ci95": paired["ci95"]})
+                       "paired_gain": paired["gain"], "paired_ci95": paired["ci95"],
+                       "fw_change": pfw["change"], "fw_change_ci95": pfw["ci95"]})
         log(f"  -> {verdict}: {reason}")
         if verdict == "KEEP":
             kept.append(cue)
