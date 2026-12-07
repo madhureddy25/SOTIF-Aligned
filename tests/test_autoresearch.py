@@ -188,3 +188,113 @@ def test_record_stores_best_predictions_for_the_next_paired_check(tmp_path):
     assert set(back) == {"c0", "c1"} and np.allclose(back["c0"], oof["c0"])
     record(state, "def", {**BASE, "_oof": {"c0": np.array([0.0])}}, "DISCARD", "noise", "x")
     assert np.allclose(load_oof(state / "best_oof.npz")["c0"], oof["c0"])   # a discard leaves the best untouched
+
+
+def _fake_results(seed: int = 0, n: int = 40):
+    """Clip results with random windows, shaped like nexar_eval.ClipResult (only what evaluate_train reads)."""
+    from types import SimpleNamespace as NS
+
+    rng = np.random.default_rng(seed)
+    out = []
+    for i in range(n):
+        pos = i % 2 == 0
+        ev = float(rng.uniform(5, 30)) if pos and i % 10 else None
+        clip = NS(positive=pos, weather="a", light="b", scene="c", event_in_clip_s=lambda ev=ev: ev,
+                  alert_in_clip_s=lambda ev=ev: None if ev is None else ev - 1.5)
+        wins = []
+        for _ in range(int(rng.integers(0, 4))):
+            s = int(rng.integers(0, 900))
+            wins.append(NS(start_frame=s, end_frame=s + int(rng.integers(10, 200)), onset_frame=s + 5, fps=30.0))
+        out.append(NS(clip=clip, samples=[], windows=wins, duration_s=40.0))
+    return out
+
+
+def test_clip_parts_add_up_to_evaluate_train():
+    from sotif_miner.eval.autoresearch import _clip_parts
+    from sotif_miner.eval.nexar_eval import evaluate_train
+
+    res = _fake_results()
+    m = evaluate_train(res)
+    parts = np.array([_clip_parts(r) for r in res])
+    pos = np.array([r.clip.positive for r in res])
+    dur = np.array([r.duration_s for r in res])
+    assert parts[pos, 0].sum() / pos.sum() == pytest.approx(m["recall"])
+    assert parts[pos, 1].sum() / pos.sum() == pytest.approx(m["early_recall_before_alert"])
+    assert parts[~pos, 2].sum() / (dur[~pos].sum() / 60) == pytest.approx(m["negative_windows_per_minute"])
+    assert 1 - parts[:, 3].sum() / dur.sum() == pytest.approx(m["compression"])
+
+
+def _table(nwin_scale: float = 1.0, seed: int = 0, n: int = 120):
+    """Synthetic operating table: lower thresholds find more events and raise more false windows."""
+    from sotif_miner.eval.autoresearch import THRESHOLDS
+
+    rng = np.random.default_rng(seed)
+    T = len(THRESHOLDS)
+    pos = np.arange(n) % 2 == 0
+    thr = np.array(THRESHOLDS)[:, None]
+    hit = (rng.uniform(0, 1, (1, n)) < 1.15 - thr) & pos
+    nwin = rng.poisson(np.clip(1.2 - thr, 0.05, None) * nwin_scale, (T, n)) * ~pos
+    cov = np.clip(1.0 - thr, 0, 1) * 10 + nwin
+    return {"clip_ids": [f"c{i}" for i in range(n)], "pos": pos, "dur": np.full(n, 40.0), "hit": hit.astype(float),
+            "early": hit.astype(float), "nwin": nwin.astype(float), "cov": cov.astype(float)}
+
+
+def test_paired_fw_change_and_the_false_window_veto():
+    from sotif_miner.eval.autoresearch import operating_point, paired_fw_change
+
+    a = _table()
+    same = paired_fw_change(a, a, n_boot=200)
+    assert same["change"] == 0 and same["ci95"] == [0.0, 0.0]
+    worse = _table(nwin_scale=2.0)                           # twice the false windows on every normal clip
+    pw = paired_fw_change(a, worse, n_boot=200)
+    assert pw["change"] > 0.15 and pw["ci95"][0] > 0
+    op = operating_point([], {}, {}, {}, table=a)
+    assert op["target_met"] and op["recall"] >= 0.9 and op["fw_per_min"] > 0
+    new = {**BASE, "auc_mean": BASE["auc_mean"] + 0.01, "fw_per_min": BASE["fw_per_min"] + 0.5}
+    v, why = decide(BASE, new, paired_fw=pw)
+    assert v == "DISCARD" and "paired 95% CI" in why
+    v, why = decide(BASE, new, paired_fw={"change": 0.5, "ci95": [-0.1, 1.1]})   # big but not real: no veto
+    assert v == "KEEP" and "fw/min change +0.50" in why
+
+
+def test_operating_point_table_matches_evaluate_train(cfg):
+    """The table-based operating point equals the old one (windows sliced, scored by evaluate_train per threshold)."""
+    import copy
+    from pathlib import Path
+
+    from sotif_miner.datasets.nexar import NexarClip
+    from sotif_miner.eval.autoresearch import THRESHOLDS, operating_point
+    from sotif_miner.eval.nexar_eval import ClipResult, evaluate_train
+    from sotif_miner.mining.learned import learned_samples
+    from sotif_miner.mining.scorer import slice_windows
+    from test_learned import _recs
+
+    recs = _recs(10, 10)
+    rng = np.random.default_rng(4)
+    oof = {}
+    for r in recs:
+        t = np.array([f["t"] for f in r["features"]])
+        bump = np.exp(-((t - r["event_s"]) ** 2) / 4) if r["positive"] else 0
+        oof[r["clip_id"]] = np.clip(0.5 * bump + rng.uniform(0, 1.0, len(t)) ** 3, 0, 1)
+    clips = {r["clip_id"]: NexarClip(Path(r["clip_id"][12:] + ".mp4"), "train", r["positive"], r["event_s"],
+                                     r["alert_s"], "day", "clear", "urban", None) for r in recs}
+    rows = []
+    for thr in THRESHOLDS:
+        c2 = copy.deepcopy(cfg)
+        c2["mining"]["t_on"], c2["mining"]["t_off"] = thr, thr * 0.7
+        res = []
+        for r in recs:
+            s = learned_samples(r["features"], oof[r["clip_id"]], c2)
+            w = slice_windows(s, [set(i) for i in r["implicated"]], c2, r["fps"], r["last_frame"], r["clip_id"])
+            res.append(ClipResult(clips[r["clip_id"]], s, w, r["duration_s"]))
+        rows.append((thr, evaluate_train(res)))
+    ok = [(t, m) for t, m in rows if m["recall"] >= 0.9]
+    thr, m = max(ok, key=lambda x: x[1]["compression"] or 0) if ok else max(
+        rows, key=lambda x: (x[1]["recall"], x[1]["compression"] or 0))
+    op = operating_point(recs, oof, cfg, clips)
+    assert op["threshold"] == thr and op["target_met"] == bool(ok)
+    assert op["recall"] == pytest.approx(m["recall"]) and op["early_recall"] == pytest.approx(
+        m["early_recall_before_alert"])
+    assert op["fw_per_min"] > 0 and op["fw_per_min"] == pytest.approx(m["negative_windows_per_minute"])
+    assert op["compression"] == pytest.approx(m["compression"])
+    assert op["normal_clips_flagged"] == pytest.approx(m["negative_clip_false_alarm_rate"])
