@@ -190,6 +190,7 @@ This is the part that makes the results credible — we did not paper over anyth
       stopped ego (+0.0007), VRU closing, lead braking (quadratic), cut-in lead switch - all within noise.
     - Kept: **z.edge_close_vehicles** (large road users touching the left/right image edge - vehicles right beside the
       car): AUC 0.9194 (+0.0026 vs. a 0.0020 bar), false windows unchanged (1.83/min), within-clip AUC 0.930 -> 0.933.
+      Confirmed under the paired clip-bootstrap rule in #21.
     Readings: (1) every lane-relative proxy failed, so a lane-detector pass (Step 2) is not worth building - the
     lead-vehicle cues already carry that information; (2) track-based cues look saturated near AUC 0.92; (3) the kept
     gain is marginal and, with 13 tries, has roughly a one-in-four chance of being luck - it stays provisional until
@@ -331,6 +332,30 @@ This is the part that makes the results credible — we did not paper over anyth
 
     Limits: one reviewer (no inter-rater agreement); these are the v6 model's false alarms (v8 fires at a similar
     rate on the same clips, 2.3 vs 2.3 false windows/min, but not necessarily on the same moments).
+
+21. **The kept cue survives a stricter referee; the false-windows guardrail was the noisy part.** The loop's
+    keep rule gained a paired clip bootstrap (1,000 draws; positive and normal clips resampled separately, both
+    models scored on the same draw; the 95% interval of the AUC gain must lie above zero), because the fold/seed
+    spread misses which clips happened to be drawn. Re-running the 13-cue sweep (XGBoost, GPU, v8 features):
+    - **12 of 13 cues: the interval includes zero** - the #15 discards are confirmed as noise.
+    - **z.edge_close_vehicles: +0.0026 [+0.0013, +0.0040]** - the only cue whose gain survives clip resampling.
+    - But the sweep then rejected it on false windows (1.46 -> 2.03/min). That guardrail was one seed's predictions
+      at one threshold of a 12-step grid: cues that changed AUC by ~0 landed anywhere from **1.30 to 2.08**/min, and
+      the same baseline measured 1.83 in #15 - its noise (~+-0.3) was twice its 0.15 slack.
+
+    Fix: guardrails use the seed-averaged predictions, and false windows get the same paired clip bootstrap (each
+    model at its own threshold, re-chosen on every draw, so threshold jumps count as uncertainty); a rise vetoes only
+    if it is > 0.15/min *and* its interval lies above zero. The table-based operating point is tested to equal the
+    old evaluate_train numbers. Re-check of the one cue: **KEEP** - AUC 0.9172 -> 0.9200, paired gain +0.0026
+    [+0.0013, +0.0040]; false windows 1.70 -> 1.73/min, change **+0.03 [-0.08, +0.58]**; within-clip AUC
+    0.933 -> 0.936.
+
+    Reading: the ranking gain of z.edge_close_vehicles is real on the training clips, not a fold or clip-draw
+    accident, and it does not clearly add false windows - but the false-window interval is wide and skewed
+    (threshold jumps), so "no clear rise" is not "no rise", matching the held-out check in #15 (2.39 vs 2.49/min,
+    overlapping CIs). The working model is unchanged. The referee is now stricter on gains and fairer on
+    guardrails; the multiple-testing caveat of #15 (13 tries) is reduced, since the kept cue's interval clears zero
+    by a margin, but not removed.
 
 Each fix is a separate commit with the evidence in its message.
 
