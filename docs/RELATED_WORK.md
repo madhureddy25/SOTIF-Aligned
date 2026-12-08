@@ -1,6 +1,7 @@
 # Related work and what is new here
 
-Literature check done in December 2026: about 40 targeted web searches in two passes across twelve research areas, and full-text
+Literature check done in December 2026: about 55 targeted web searches in three passes (the third a year-by-year sweep of 2021-2026) across twelve
+research areas, and full-text
 reading of the four closest systems (Semantic-Drive, AIDE, VLM-AutoDrive, the failure-taxonomy paper). It is a
 careful search, not a systematic review: papers that are very recent, paywalled or industry-internal may be
 missing, and entries marked *(abstract)* were checked from abstracts or summaries only.
@@ -126,6 +127,23 @@ and several **negative results** that agree with, and add evidence to, recent fi
   The **guardrail** part is not covered by [43, 44], and nobody else applies such a loop to driving-safety mining.
   Under these rules, 12 of 13 cues are noise and one survives.
 
+## Year by year, 2021-2026
+
+How the field moved, and where this project sits. Numbers in brackets are references below.
+
+| Year | What appeared | Still missing (that this project does) |
+|---|---|---|
+| 2021 | Attention-based accident anticipation (DSTA [59]); data-driven SOTIF triggering-condition discovery with Bayesian networks on LiDAR [24]; corner-case definitions and detection guidance [32, 60] | Learned mining of long video; explanations; any link from mined cases to retraining |
+| 2022 | CODA corner-case benchmark [36]; DoTA anomaly benchmark (unsupervised, from [54]); PeSOTIF dataset [26]; triggering-condition ontology [25]; trajectory corner-case taxonomy [33]; slice discovery (Domino [30]) | Real dashcam near-misses tagged by SOTIF triggering condition |
+| 2023 | Accident detection and anticipation survey [61]; STEAM/MoSAFE SOTIF error model [27]; graph-based anticipation (Graph(Graph), WACV 2024 [62]) | VLMs not yet applied to dashcam mining |
+| 2024 | VLMs enter: AIDE data engine (CVPR) [3]; VLMine long-tail mining with a VLM [63]; CODA-LM [47]; ScVLM on SHRP2 [8]; MM-AU accident reasoning [22]; SlowFast near-miss classifier [52]; RAC3 [17] | Mining stays image- or clip-level; no tracking cues, no taxonomy, no SOTIF |
+| 2025 | The busiest year: Nexar dataset [5] and BADAS [6]; DriveSOTIF [7]; SeeUnsafe (MLLM near-miss detection on roadside video) [64]; INSIGHT [16]; VLM-C4L [35]; DVBench [18]; failure taxonomies from logs [4]; LLM crash-detection survey [65]; 2COOOL incident reports [9, 23]; RefAV / AV2 scenario-mining challenge [45]; Semantic-Drive on a consumer GPU [1] | Each covers one or two stages; none chains mining -> explanation -> SOTIF taxonomy -> retraining, and none reports held-out + human + paired controls |
+| 2026 | VLM-AutoDrive on Nexar (32 H100s) [2]; LVLMs under SOTIF conditions [48]; RefAV at CVPR [45] and an agentic AV2 entry [46]; REVELIO failure modes of VLMs [66]; SinD 2.0 SOTIF labels [28]; statistics of autonomous research loops [43, 44] | Still no end-to-end open pipeline; the research-loop statistics work does not cover guardrail metrics |
+
+Reading: 2021-2023 built the vocabulary (corner cases, triggering conditions, benchmarks); 2024 brought VLMs into
+data mining; 2025-2026 produced many single-stage systems and benchmarks. The gap this project fills, one
+consumer-GPU pipeline joining all stages with strict evaluation, is still open in the most recent work found.
+
 ## What is genuinely new, stated carefully
 
 1. **An end-to-end, open, single-GPU pipeline** from raw dashcam video to SOTIF-tagged failure modes with measured
@@ -244,3 +262,19 @@ and several **negative results** that agree with, and add evidence to, recent fi
 56. *Robusto-2: Benchmarking Humans & VLMs for Autonomous Driving*, arXiv 2606.20980. https://arxiv.org/pdf/2606.20980 *(abstract)*
 57. *SketchVLM*, arXiv 2604.22875. https://arxiv.org/pdf/2604.22875 *(abstract)*
 58. Reis et al., LLM-driven language for sensor data triggers, arXiv 2604.13046. https://arxiv.org/html/2604.13046 *(abstract)*
+59. Karim et al., *A Dynamic Spatial-temporal Attention Network for Early Anticipation of Traffic Accidents (DSTA)*,
+    IEEE T-ITS 2022, arXiv 2106.10197 (2021). https://arxiv.org/abs/2106.10197 *(abstract)*
+60. Breitenstein et al., *Corner Cases for Visual Perception in Automated Driving: Some Guidance on Detection
+    Approaches*, arXiv 2102.05897 (2021). https://arxiv.org/pdf/2102.05897 *(abstract)*
+61. Fang et al., *Vision-Based Traffic Accident Detection and Anticipation: A Survey*, arXiv 2308.15985 (2023).
+    https://arxiv.org/pdf/2308.15985 *(abstract)*
+62. Thakur et al., *Graph(Graph): A Nested Graph-Based Framework for Early Accident Anticipation*, WACV 2024.
+    https://openaccess.thecvf.com/content/WACV2024/papers/Thakur_GraphGraph_A_Nested_Graph-Based_Framework_for_Early_Accident_Anticipation_WACV_2024_paper.pdf *(abstract)*
+63. Ye et al., *VLMine: Long-Tail Data Mining with Vision Language Models*, WACV 2025 workshops, arXiv 2409.15486.
+    https://arxiv.org/abs/2409.15486 *(abstract)*
+64. *SeeUnsafe: When language and vision meet road safety - MLLMs for video-based traffic accident analysis*,
+    Accident Analysis & Prevention 2025, arXiv 2501.10604. https://arxiv.org/abs/2501.10604 *(abstract)*
+65. Akter, Shihab, Sharma, *Large Language Models for Crash Detection in Video: A Survey*, arXiv 2507.02074.
+    https://arxiv.org/abs/2507.02074 *(abstract)*
+66. Chaudhary et al., *Revealing Interpretable Failure Modes of VLMs (REVELIO)*, arXiv 2605.12674 (2026).
+    https://arxiv.org/abs/2605.12674 *(abstract)*
