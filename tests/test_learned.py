@@ -189,3 +189,27 @@ def test_cli_train_stage1_names_a_missing_run_folder(tmp_path):
 
     r = CliRunner().invoke(app, ["train-stage1", "--run", str(tmp_path / "runs" / "nope"), "--root", str(tmp_path)])
     assert r.exit_code != 0 and "run folder not found" in r.output
+
+
+def test_hard_negative_rows_are_the_top_scored_ordinary_steps():
+    from sotif_miner.mining.learned import _hard_rows
+
+    y = np.array([1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0])
+    s = np.array([.9, .1, .8, .2, .7, .3, .95, .0, .6, .1, .2, .3])
+    assert sorted(_hard_rows(s, y, 0.2)) == [2, 4]            # top 20% of the 10 label-0 rows, positives ignored
+    assert len(_hard_rows(s, y, 0.0)) == 0
+
+
+def test_hard_negative_training_still_learns_and_changes_the_model(cfg):
+    recs = _recs()
+    plain = cross_validate(recs, cfg, folds=4)
+    cfg["stage1"]["hard_negatives"] = {"enabled": True, "frac": 0.1, "reps": 3, "inner_folds": 3}
+    hard = cross_validate(recs, cfg, folds=4)
+    assert set(hard) == set(plain)
+    pos_band = np.concatenate([hard[r["clip_id"]][step_labels(r["features"], True, r["event_s"], r["alert_s"]) == 1]
+                               for r in recs if r["positive"]])
+    neg = np.concatenate([hard[r["clip_id"]][20:] for r in recs if not r["positive"]])
+    assert pos_band.mean() > 0.6 > neg.mean()
+    assert any(not np.allclose(hard[k], plain[k]) for k in plain)
+    m = fit(recs, cfg)
+    assert m.predict_steps(recs[0]["features"], cfg).shape == (80,)

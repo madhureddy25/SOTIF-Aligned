@@ -205,6 +205,19 @@ def lead_switch_close(frames, prev, fps, w, h) -> float:
     return float((leads[-1].box[2] - leads[-1].box[0]) / w)
 
 
+def brake_no_conflict(frames, prev, fps, w, h) -> float:
+    """The car's own braking with no road user closing in (journal #20: 13% of false alarms are hard braking with
+    no conflict, vs 4% of random normal driving). Braking = drop of the camera's expansion rate vs. the previous
+    ~1 s (as e.decel); damped by the fastest closing road user in the lower image, so braking *for* someone scores
+    low. High = "the car slowed, nothing was coming": evidence against a near-miss."""
+    ref = prev[-int(round(fps)):]
+    cur = np.mean([f.ego_scale - 1.0 for f in frames]) if frames else 0.0
+    base = np.mean([f.ego_scale - 1.0 for f in ref]) if ref else cur
+    decel = max(float(base - cur), 0.0)
+    closing = max(any_closing(frames, prev, fps, w, h), 0.0)
+    return decel * float(np.exp(-closing / 0.3))
+
+
 CUES: dict[str, Cue] = {
     "z.curve_lead_size": Cue(("continuity", +1, 0.02), curve_lead_size),
     "z.curve_lead_inv_ttc": Cue(("continuity", +1, 0.1), curve_lead_inv_ttc),
@@ -219,4 +232,5 @@ CUES: dict[str, Cue] = {
     "z.vru_closing": Cue(("continuity", +1, 0.1), vru_closing),
     "z.lead_accel_quad": Cue(("continuity", +1, 0.15), lead_accel_quad),
     "z.lead_switch_close": Cue(("continuity", +1, 0.02), lead_switch_close),
+    "z.brake_no_conflict": Cue(("continuity", -1, 0.001), brake_no_conflict),
 }

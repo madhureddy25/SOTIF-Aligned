@@ -342,6 +342,16 @@ sotif-miner autoresearch-sweep --run D:/work/sotif-miner/runs/nexar_v8 --percept
 `refeature` now uses all CPU cores (`--workers`), and z-scores are vectorised and built once per clip in
 cross-validation (identical numbers, tested).
 
+**False-alarm fixes (journal #22).** Two changes aimed at the ~2.3 false windows/min that the blind review showed
+are genuine false alarms: `z.brake_no_conflict` (the car's own braking with no road user closing in - 13% of false
+alarms) and hard-negative retraining (`train-stage1 --hard-negatives`: the model's own false alarms on ordinary
+driving are found by inner cross-validation on the training clips and repeated). One command: the referee judges
+both on the training clips (~40 min); only what it keeps is built and checked once on the 200 held-out clips,
+paired against the current v8 model (~45-90 min more):
+```
+& D:\work\SOTIF-Aligned\scripts\false_alarm_fix.ps1
+```
+
 ### autoresearch: final held-out check (once, by the human, after the loop)
 Re-feature with the kept cues, retrain the recommended model, and score the untouched held-out clips once:
 ```

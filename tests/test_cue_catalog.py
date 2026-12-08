@@ -67,3 +67,19 @@ def test_braking_lead_and_vru():
     assert _cue("z.lead_accel_quad", braking) > 0
     ped = _frames(lambda i: (300.0, 300.0 - 4 * i, 330.0, 330.0), cls="person")
     assert _cue("z.vru_closing", ped) > 0.1
+
+
+def _braking(box_fn=None, n=25):
+    """Expansion 1.02 per frame, dropping to 1.005 in the last 5 frames (the step): the car brakes."""
+    fr = _frames(box_fn, n, ego_scale=1.02)
+    for f in fr[-5:]:
+        f.ego_scale = 1.005
+    return fr
+
+
+def test_brake_no_conflict_is_braking_with_nothing_coming():
+    alone = _cue("z.brake_no_conflict", _braking())
+    assert alone > 0.01                                        # braked by ~0.015 expansion, nothing closing
+    assert _cue("z.brake_no_conflict", _frames(ego_scale=1.02)) == 0.0     # cruising: no braking
+    for_a_car = _cue("z.brake_no_conflict", _braking(_grow(320, rate=0.8)))
+    assert for_a_car < 0.2 * alone                             # braking for a closing car scores low

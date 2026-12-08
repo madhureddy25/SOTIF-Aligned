@@ -15,6 +15,11 @@ Labels
   * negative clips: all steps after warm-up -> 0
 
 Evaluation is grouped by clip (GroupKFold): no clip is ever both trained on and scored.
+
+Hard negatives (`stage1.hard_negatives`, off by default): a second pass that repeats the ordinary-driving steps the
+model scores highest (its false alarms) so the booster studies them more. Which steps are "hard" is decided only from
+predictions on the training clips themselves (inner cross-validation inside every outer fold), so the clips being
+scored never influence their own training.
 """
 
 from __future__ import annotations
@@ -182,6 +187,40 @@ def _balanced_fit(model, X: np.ndarray, y: np.ndarray):
         raise
 
 
+def _hard_cfg(cfg: dict) -> dict | None:
+    hn = ((cfg or {}).get("stage1", {}) or {}).get("hard_negatives") or None
+    if not hn or not hn.get("enabled", True):
+        return None
+    return {"frac": float(hn.get("frac", 0.05)), "reps": int(hn.get("reps", 3)), "inner_folds": int(hn.get("inner_folds", 3))}
+
+
+def _hard_rows(scores: np.ndarray, y: np.ndarray, frac: float) -> np.ndarray:
+    """Indices of the label-0 rows with the top `frac` scores (the model's false alarms on ordinary driving)."""
+    neg = np.flatnonzero(y == 0)
+    k = int(round(frac * len(neg)))
+    if k <= 0:
+        return np.zeros(0, dtype=int)
+    return neg[np.argsort(-scores[neg], kind="mergesort")[:k]]
+
+
+def _fit_hard(X: np.ndarray, y: np.ndarray, groups: np.ndarray, cfg: dict, seed: int, hn: dict):
+    """Train once, find the hard negatives with an inner clip-grouped CV over (X, y), then retrain with those rows
+    repeated `reps` extra times. Uses only the rows it is given."""
+    uniq = np.unique(groups)
+    inner = np.empty(len(y))
+    fold_of = {g: i % hn["inner_folds"] for i, g in enumerate(np.random.default_rng(seed + 17).permutation(uniq))}
+    gf = np.array([fold_of[g] for g in groups])
+    for f in range(hn["inner_folds"]):
+        tr, te = gf != f, gf == f
+        if len(np.unique(y[tr])) < 2 or not te.any():
+            inner[te] = 0.0
+            continue
+        inner[te] = _balanced_fit(_new_model(seed, cfg), X[tr], y[tr]).predict_proba(X[te])[:, 1]
+    hard = _hard_rows(inner, y, hn["frac"])
+    idx = np.concatenate([np.arange(len(y)), np.tile(hard, hn["reps"])])
+    return _balanced_fit(_new_model(seed, cfg), X[idx], y[idx])
+
+
 def build_dataset(recs: list[dict], cfg: dict, offsets: list[int], names: list[str] | None = None,
                   raw_levels: bool = True):
     Xs, ys, groups = [], [], []
@@ -222,13 +261,18 @@ def cross_validate(recs: list[dict], cfg: dict, causal: bool = False, folds: int
     mats = [design_matrix(r["features"], cfg, offsets, names, raw_levels) for r in recs]
     labels = [step_labels(r["features"], bool(r.get("positive")), r.get("event_s"), r.get("alert_s")) for r in recs]
     oof: dict[str, np.ndarray] = {}
+    hn = _hard_cfg(cfg)
     for f in range(folds):
         train = [i for i in clip_idx if fold_of[i] != f]
         X = np.vstack([mats[i][labels[i] >= 0] for i in train])
         y = np.concatenate([labels[i][labels[i] >= 0] for i in train])
         if len(np.unique(y)) < 2:
             raise ValueError("training fold has a single class; need positive and negative clips")
-        m = _balanced_fit(_new_model(seed, cfg), X, y)
+        if hn:
+            g = np.concatenate([np.full(int((labels[i] >= 0).sum()), i) for i in train])
+            m = _fit_hard(X, y, g, cfg, seed, hn)
+        else:
+            m = _balanced_fit(_new_model(seed, cfg), X, y)
         for i in clip_idx[fold_of == f]:
             oof[recs[i]["clip_id"]] = m.predict_proba(mats[i])[:, 1]
     return oof
@@ -238,8 +282,10 @@ def fit(recs: list[dict], cfg: dict, causal: bool = False, threshold: float = 0.
         names: list[str] | None = None, raw_levels: bool = True) -> Stage1Model:
     offsets = offsets_for(causal)
     names = list(names or NAMES)
-    X, y, _ = build_dataset(recs, cfg, offsets, names, raw_levels)
-    return Stage1Model(_balanced_fit(_new_model(seed, cfg), X, y), offsets, causal, threshold, X.shape[1], names=names,
+    X, y, g = build_dataset(recs, cfg, offsets, names, raw_levels)
+    hn = _hard_cfg(cfg)
+    model = _fit_hard(X, y, g, cfg, seed, hn) if hn else _balanced_fit(_new_model(seed, cfg), X, y)
+    return Stage1Model(model, offsets, causal, threshold, X.shape[1], names=names,
                        raw=raw_levels)
 
 

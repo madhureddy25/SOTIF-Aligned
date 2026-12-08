@@ -25,6 +25,7 @@ from pathlib import Path
 
 import numpy as np
 
+HARD_NEG = "(hard negatives)"  # the sweep's optional last round: same cues, retrained with hard-negative mining
 THRESHOLDS = [0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
 
 
@@ -496,12 +497,13 @@ def write_kept(kept: list[str], path: Path | None = None) -> Path:
 
 def sweep(run: Path, perception: Path, root: Path, cfg: dict, state: Path, only: list[str] | None = None,
           seeds: tuple[int, ...] = (0, 1, 2), folds: int = 5, workers: int = 0, heldout: Path | None = None,
-          repo: Path | None = None, n_boot: int = 1000, log=print) -> dict:
+          repo: Path | None = None, n_boot: int = 1000, hard_negatives: bool = False, log=print) -> dict:
     """The PowerShell Karpathy loop: greedy forward selection over the cue catalog with the fixed referee.
 
     Baseline = the recommended model's inputs (drop-markers set, no experimental cues). Each round adds ONE catalog
     cue to the kept set, scores it, and keeps it only on a KEEP verdict (same rules as autoresearch-eval). Every
-    round is logged to <state>/results.tsv."""
+    round is logged to <state>/results.tsv. `hard_negatives` adds a last round: the kept cues retrained with
+    hard-negative mining (learned._fit_hard), judged by the same referee against the best so far."""
     from ..datasets.nexar import load_nexar
     from ..mining.cue_catalog import CUES
     from ..mining.learned import select_names
@@ -520,10 +522,13 @@ def sweep(run: Path, perception: Path, root: Path, cfg: dict, state: Path, only:
     log("round 0: baseline (recommended model, no experimental cues)")
     best = baseline = score_names(recs, cfg, clips, base, seeds, folds, log)
     record(state, commit, best, "KEEP", "sweep baseline", "sweep baseline")
-    kept, rounds = [], []
-    for i, cue in enumerate(candidates, 1):
-        log(f"round {i}/{len(candidates)}: + {cue}  (kept so far: {kept or 'none'})")
-        r = score_names(recs, cfg, clips, base + kept + [cue], seeds, folds, log)
+    kept, rounds, hn_kept = [], [], False
+    hn_cfg = copy.deepcopy(cfg)
+    hn_cfg.setdefault("stage1", {})["hard_negatives"] = {"enabled": True}
+    plan = [(c, cfg) for c in candidates] + ([(HARD_NEG, hn_cfg)] if hard_negatives else [])
+    for i, (cue, c_cfg) in enumerate(plan, 1):
+        log(f"round {i}/{len(plan)}: + {cue}  (kept so far: {kept or 'none'})")
+        r = score_names(recs, c_cfg, clips, base + kept + ([] if cue == HARD_NEG else [cue]), seeds, folds, log)
         paired = paired_auc_gain(recs, best["_oof"], r["_oof"], n_boot)
         pfw = paired_fw_change(best["_op_table"], r["_op_table"], n_boot)
         verdict, reason = decide(best, r, paired=paired, paired_fw=pfw)
@@ -534,9 +539,12 @@ def sweep(run: Path, perception: Path, root: Path, cfg: dict, state: Path, only:
                        "fw_change": pfw["change"], "fw_change_ci95": pfw["ci95"]})
         log(f"  -> {verdict}: {reason}")
         if verdict == "KEEP":
-            kept.append(cue)
             best = r
-    out = {"kept": kept, "baseline": public(baseline), "best": public(best), "rounds": rounds,
+            if cue == HARD_NEG:
+                hn_kept = True
+            else:
+                kept.append(cue)
+    out = {"kept": kept, "hard_negatives": hn_kept, "baseline": public(baseline), "best": public(best), "rounds": rounds,
            "catalog_version": catalog_version(), "n_boot": n_boot}
     (state / "sweep_result.json").write_text(json.dumps(out, indent=2, default=float))
     return out
