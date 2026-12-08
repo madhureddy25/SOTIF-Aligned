@@ -165,3 +165,45 @@ def test_audit_decision_reliable_paths():
 def test_corrected_prevalence():
     assert abs(corrected_prevalence(0.25, 0.9, 0.06) - (0.25 - 0.06) / 0.84) < 1e-12
     assert corrected_prevalence(0.05, 0.9, 0.1) == 0.0
+
+
+def test_second_stage_filter_shares():
+    from sotif_miner.eval.review import second_stage_filter
+
+    def arm(n, **k):
+        return {"n": n, "verdicts": {v: {"k": k.get(v, 0)} for v in ("close_call", "cant_tell", "normal",
+                                                                    "hard_brake")}}
+    f = second_stage_filter({"near_miss": arm(10, close_call=7, cant_tell=1, normal=2),
+                             "flagged_normal": arm(20, normal=9, hard_brake=1, close_call=6, cant_tell=4)})
+    assert f["near_miss_kept"] == 0.8 and f["false_alarms_removed"] == 0.5
+
+
+def test_video_judge_path_gets_the_clip_and_its_own_csv(tmp_path):
+    from sotif_miner.eval.review import Judgement
+
+    run = _run(tmp_path)
+    build_review(run, n_near_miss=4, n_unflagged=4, seed=1)
+
+    class VideoStub:
+        name = "hf-video:stub@4fps"
+
+        def __init__(self):
+            self.clips, self.prompts = [], []
+
+        def generate_video(self, clip, prompt, schema, system=""):
+            assert schema is Judgement and system
+            self.clips.append(clip)
+            self.prompts.append(prompt)
+            return Judgement(verdict="close_call", reason="car cuts in", confidence=0.6)
+
+        def generate(self, *a, **k):  # pragma: no cover - must not be used when video is available
+            raise AssertionError("still-frame path used")
+
+    stub = VideoStub()
+    out = judge_review(run, stub, out_csv=run / "review_judge_video.csv")
+    rows = list(csv.DictReader(out.open()))
+    assert len(rows) == 14 and {r["verdict"] for r in rows} == {"close_call"}
+    assert all(r["reviewer"] == "vlm:hf-video:stub@4fps" for r in rows)
+    assert all(c.suffix == ".mp4" and c.exists() for c in stub.clips)
+    assert not any("TTC" in p or "looming" in p for p in stub.prompts)
+    assert not (run / "review_judge.csv").exists()               # the old judge's file is untouched
