@@ -82,7 +82,7 @@ frame; the expensive vision-language reasoning runs **only** on verified anomaly
 
 ## Five things that make it different
 
-How this compares with published work (closest systems, side by side, 44 references): [docs/RELATED_WORK.md](docs/RELATED_WORK.md).
+How this compares with published work (closest systems, side by side, 58 references): [docs/RELATED_WORK.md](docs/RELATED_WORK.md).
 
 1. **Zero-noise evidence gating.** The detector/tracker act as a *trigger and cropper*, not as prompt
    filler. The VLM sees semantically-downsampled frames + zoomed ROI crops — avoiding the documented

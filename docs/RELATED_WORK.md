@@ -1,6 +1,6 @@
 # Related work and what is new here
 
-Literature check done in December 2026: about 25 targeted web searches across ten research areas, and full-text
+Literature check done in December 2026: about 40 targeted web searches in two passes across twelve research areas, and full-text
 reading of the four closest systems (Semantic-Drive, AIDE, VLM-AutoDrive, the failure-taxonomy paper). It is a
 careful search, not a systematic review: papers that are very recent, paywalled or industry-internal may be
 missing, and entries marked *(abstract)* were checked from abstracts or summaries only.
@@ -30,6 +30,8 @@ and several **negative results** that agree with, and add evidence to, recent fi
 | DriveSOTIF [7] | ✗ curated SOTIF scenes | ✗ | ✗ | ✓ fine-tuned MLLM | ✗ | ✓ perception SOTIF | ✗ | ~ | ~ 1B model |
 | ScVLM [8] | ✓ SHRP2 | ✗ events given | ✗ | ✓ | ~ 16 conflict types | ✗ | ✗ | ~ | ? |
 | Hierarchical incident reports [9] | ✓ 2COOOL | ~ finds the incident frame | ✗ | ✓ | ✗ | ✗ | ✗ | ~ leaderboard | ✗ GLM-4.5V |
+| RefAV / AV2 scenario mining [45, 46] | ✗ lidar logs + tracks | ✓ language-queried | ✓ given tracks | ~ LLM writes programs | ✗ | ✗ | ✗ | ✓ challenge test set | ✗ cloud LLMs |
+| Trajectory embedding + HDBSCAN [53] | ✗ trajectories | ✗ | ✓ | ~ GPT-4o names clusters | ✓ | ✗ | ✗ | ? | ? |
 | Near-miss incident DB [10] | ✓ taxi recorders | ✓ | ~ TTC labels | ✗ | ✗ | ✗ | ~ | ~ | ? |
 
 ## By area
@@ -39,7 +41,14 @@ and several **negative results** that agree with, and add evidence to, recent fi
   Japanese taxi near-miss database [10]; SAVeD [12]. Methods are per-clip or per-frame scorers (graphs, LSTMs,
   transformers) judged by AP and mean time-to-accident.
 - **Kinematic and edge approaches:** SHRP2 kinematic-trigger work [13], and a dashcam near-crash detector built on
-  bounding-box TTC [14].
+  bounding-box TTC [14]. Monocular collision risk from detection + tracking + TTC [49]; a learned generalised
+  surrogate safety measure [50]; a comparison of deep tracking pipelines for TTC/PET from video [51]. These compute
+  risk indicators; none learns a mining scorer at a fixed false-window rate or connects it to diagnosis.
+- **Video classifiers for near-misses:** SlowFast on dashcam clips (accuracy 0.67, recall 0.56) [52].
+- **Unsupervised accident detection:** future object localisation on A3D/DoTA [54] - anomaly scoring, no explanation.
+- **Commercial fleet dashcams** (harsh-braking and near-collision alerts) report false-alarm cuts only as vendor
+  claims; no independent false-positive study was found. Our blind review (13% of false alarms = ego hard braking
+  without conflict) is direct evidence on exactly that failure.
 - **Our difference:** we treat the task as **mining** (windows, recall at a fixed false-window rate, fraction of video
   discarded) rather than clip classification, and feed what we find into explanation and taxonomy.
 - **Shortcut risk is recognised but rarely tested:** DAD fixes the accident at frame 90 [11]; CCD is "near-perfect for
@@ -52,6 +61,10 @@ and several **negative results** that agree with, and add evidence to, recent fi
 - **Shared finding:** zero-shot VLMs do poorly on rare events and on causal "why" questions. VLM-AutoDrive reports
   zero-shot Cosmos-Reason1 collision recall of 0.000; DVBench reports no model above 40%; VRU-Accident and CrashSight
   report weak causal reasoning.
+- **CODA-LM** [47]: GPT-4V-class models struggle on road corner cases; a driving-tuned VLM catches up.
+- **VLM judges vs humans elsewhere:** kappa from about 0.39 (Robusto-2) to 0.96 (a text judge on a corner-case
+  benchmark) [55, 56]; one study finds human-human kappa 0.84 vs VLM-human 0.51 [57]. These judge *answers*;
+  ours judged whether a *video window* is a close call.
 - **Our matching result:** a local 8B VLM agreed with a blind human reviewer at only kappa 0.07 (journal #20). So the VLM
   explains events, but never decides what counts as one. Deterministic rules and a critic keep its output valid
   (99.97% valid JSON over 3,360 calls).
@@ -63,7 +76,9 @@ and several **negative results** that agree with, and add evidence to, recent fi
   - the PeSOTIF dataset [26] and DriveSOTIF [7];
   - STEAM/MoSAFE error models [27];
   - SinD 2.0, with trajectory-based SOTIF labels from drones [28];
-  - an agentic framework that turns triggering conditions into simulation scenarios [29].
+  - an agentic framework that turns triggering conditions into simulation scenarios [29];
+  - ten LVLMs evaluated as detectors on PeSOTIF (better recall than YOLO in degraded scenes) [48];
+  - an LLM-defined language for sensor-data recording triggers [58].
 - **Our difference:** none of these mines real dashcam video for **Area 3 (unknown unsafe) candidates** and tags the
   resulting clusters by triggering condition. Most start from curated scenes, expert models or simulation.
 
@@ -72,9 +87,17 @@ and several **negative results** that agree with, and add evidence to, recent fi
   embedding space.
 - **Failure taxonomies from logs:** [4] uses a VLM to explain failures and an LLM to cluster them into a taxonomy, and
   reports that clustering in reasoning space beats perceptual embeddings.
+- **Scenario clustering:** trajectory embeddings clustered with HDBSCAN and named by GPT-4o for retrieval [53] -
+  the closest *method* to our taxonomy step, but on trajectories, not dashcam near-misses, and without SOTIF tags.
 - **Corner-case taxonomies:** Bogdoll and Heidecker [32]; trajectory corner cases [33]; a distribution-based view [34].
 - **Our difference:** we cluster **real-world near-miss events** (856 events -> 56 modes) and attach SOTIF tags,
   rather than errors of a single model or simulated runs.
+
+### 4b. Language-queried scenario mining
+- **RefAV / Argoverse 2 challenge** [45]: an LLM writes programs over given lidar tracks to find scenarios named in
+  text; off-the-shelf VLMs do poorly. A 2026 entry uses a Claude Code agent plus Qwen3-VL verification [46].
+- **Our difference:** we mine *unnamed* hazards (Area 3) from monocular dashcam video, where tracks must first be
+  built, and score them with a learned model rather than a query.
 
 ### 5. Data engines: mine, retrain, measure again
 - **AIDE [3]:** finds missing classes, retrieves and pseudo-labels images, and retrains (+2.3 AP on novel classes).
@@ -197,3 +220,27 @@ and several **negative results** that agree with, and add evidence to, recent fi
     https://neurips.cc/virtual/2026/157611 *(abstract)*
 44. *Your Research Loop Is Measuring Noise: Accept Rules for Autonomous Experimentation*, NeurIPS 2026.
     https://neurips.cc/virtual/2026/156529 *(abstract)*
+45. Davidson et al., *RefAV: Towards Planning-Centric Scenario Mining*, CVPR 2026, arXiv 2505.20981.
+    https://arxiv.org/abs/2505.20981 *(abstract)*
+46. Deng et al., *Claude Code-Driving Scenario Mining for the Argoverse 2 Challenge*, arXiv 2606.09180.
+    https://arxiv.org/abs/2606.09180 *(abstract)*
+47. *Automated Evaluation of Large Vision-Language Models on Self-driving Corner Cases (CODA-LM)*, WACV 2025,
+    arXiv 2404.10595. https://arxiv.org/abs/2404.10595 *(abstract)*
+48. Zhou et al., *A Comparative Evaluation of LVLMs for 2D Object Detection under SOTIF Conditions*, arXiv 2601.22830.
+    https://arxiv.org/abs/2601.22830 *(abstract)*
+49. Phillips et al., *Real-time Prediction of Automotive Collision Risk from Monocular Video*, arXiv 1902.01293.
+    https://arxiv.org/pdf/1902.01293.pdf *(abstract)*
+50. Jiao et al., generalised surrogate safety measure (GSSM), arXiv 2505.13556. https://arxiv.org/pdf/2505.13556v1 *(abstract)*
+51. Liu, Saunier, Bilodeau, *How good are deep learning methods for automated road safety analysis using video
+    data?*, arXiv 2503.09807. https://arxiv.org/pdf/2503.09807 *(abstract)*
+52. Zhang, Emura, Watanabe, *Using SlowFast Networks for Near-Miss Incident Analysis in Dashcam Videos*,
+    arXiv 2412.03903. https://arxiv.org/pdf/2412.03903 *(abstract)*
+53. Sohn et al., *LLM-Informed Geometric Trajectory Embedding for Driving Scenario Retrieval* (2025).
+    https://www.scitepress.org/PublishedPapers/2025/132765 *(abstract)*
+54. Yao et al., *Unsupervised Traffic Accident Detection in First-Person Videos*, arXiv 1903.00618.
+    https://arxiv.org/abs/1903.00618 *(abstract)*
+55. *Evaluating Video LLMs' Understanding of Corner Cases in Autonomous Driving*, arXiv 2611.16767.
+    https://arxiv.org/pdf/2611.16767 *(abstract)*
+56. *Robusto-2: Benchmarking Humans & VLMs for Autonomous Driving*, arXiv 2606.20980. https://arxiv.org/pdf/2606.20980 *(abstract)*
+57. *SketchVLM*, arXiv 2604.22875. https://arxiv.org/pdf/2604.22875 *(abstract)*
+58. Reis et al., LLM-driven language for sensor data triggers, arXiv 2604.13046. https://arxiv.org/html/2604.13046 *(abstract)*
