@@ -675,7 +675,9 @@ def train_stage1(run: Path = typer.Option(..., help="Nexar run folder with store
                                              "model sees only change within each clip"),
                  tag: str = typer.Option("", help="Suffix for the output files (default: derived from the options)"),
                  gbm: str | None = typer.Option(None, help="Stage-1 booster: hgb (scikit-learn, CPU) or xgboost (GPU)"),
-                 device: str | None = typer.Option(None, help="xgboost device: cuda (GPU, default) or cpu")):
+                 device: str | None = typer.Option(None, help="xgboost device: cuda (GPU, default) or cpu"),
+                 hard_negatives: bool = typer.Option(False, help="Retrain with the model's own false alarms on "
+                                                     "ordinary driving repeated (hard-negative mining)")):
     """Train the learned Stage 1 scorer; report clip-grouped cross-validated metrics per threshold."""
     import copy
 
@@ -696,6 +698,8 @@ def train_stage1(run: Path = typer.Option(..., help="Nexar run folder with store
     from .mining.scorer import slice_windows
 
     cfg = _apply_gbm(load_config(config), gbm, device)
+    if hard_negatives:
+        cfg["stage1"]["hard_negatives"] = {"enabled": True}
     booster = cfg['stage1'].get('gbm', 'hgb')
     if not (run / "clips").is_dir():
         raise typer.BadParameter(f"run folder not found: {run.resolve() / 'clips'} - run this from the folder that "
@@ -779,10 +783,11 @@ def train_stage1(run: Path = typer.Option(..., help="Nexar run folder with store
                                           "negative_windows_per_minute", "compression"), n=1000)
     cv_ci["_meta"] = {"kind": "cross_validated_out_of_fold", "threshold": best_thr, "folds": folds,
                       "n_clips": len(recs), "step_auc": step_auc, "causal": causal, "n_features": len(names),
-                      "dropped": drop, "raw_levels": raw_levels, "gbm": booster}
+                      "dropped": drop, "raw_levels": raw_levels, "gbm": booster, "hard_negatives": hard_negatives}
     if not tag:
         tag = "_".join(x for x in ("legacy" if legacy_features else "", "drop" if drop else "",
-                                   "zonly" if no_raw else "", "xgb" if booster == "xgboost" else "") if x)
+                                   "zonly" if no_raw else "", "xgb" if booster == "xgboost" else "",
+                                   "hn" if hard_negatives else "") if x)
     tag = ("_causal" if causal else "") + (f"_{tag.lstrip('_')}" if tag else "")
     cv_path = run / f"stage1_cv_metrics{tag}.json"
     cv_path.write_text(json.dumps(cv_ci, indent=2))
@@ -961,6 +966,8 @@ def autoresearch_sweep(
         write: bool = typer.Option(True, help="Write the kept cues into mining/experimental.py (KEPT)"),
         gbm: str | None = typer.Option(None, help="Stage-1 booster: hgb (scikit-learn, CPU) or xgboost (GPU)"),
         device: str | None = typer.Option(None, help="xgboost device: cuda (GPU, default) or cpu"),
+        hard_negatives: bool = typer.Option(False, help="Last round: retrain the kept cues with hard-negative "
+                                            "mining (repeat the model's own false alarms), judged by the referee"),
         tests: bool = typer.Option(True, help="Run the fast guard tests first")):
     """The Karpathy loop without an LLM agent: try each catalog cue, keep it only if the referee says KEEP."""
     from .eval.autoresearch import run_tests, sweep, write_kept
@@ -976,7 +983,8 @@ def autoresearch_sweep(
         state = Path(f"autoresearch/state_{cfg['stage1']['gbm']}")  # never compare across boosters
     typer.echo(f"Stage-1 booster: {cfg['stage1'].get('gbm', 'hgb')}; loop state: {state}")
     r = sweep(run, perception, root, cfg, state, [x.strip() for x in only.split(",") if x.strip()],
-              tuple(range(seeds)), workers=workers, heldout=heldout, repo=repo, log=typer.echo)
+              tuple(range(seeds)), workers=workers, heldout=heldout, repo=repo, hard_negatives=hard_negatives,
+              log=typer.echo)
     b0, b = r["baseline"], r["best"]
     typer.echo(f"\n{'cue':24s} {'verdict':8s} {'AUC':>7s} {'+-':>6s} {'paired gain [95% CI]':>28s} "
                f"{'fw/min':>7s} {'fw change [95% CI]':>22s} {'within':>7s}")
@@ -988,6 +996,8 @@ def autoresearch_sweep(
     typer.echo(f"\nbaseline: AUC {b0['auc_mean']:.4f}, {b0['fw_per_min']:.2f} false windows/min, within {b0['within_clip_auc']:.3f}")
     typer.echo(f"best:     AUC {b['auc_mean']:.4f}, {b['fw_per_min']:.2f} false windows/min, within {b['within_clip_auc']:.3f}")
     typer.echo(f"kept cues: {r['kept'] or 'none'}")
+    if hard_negatives:
+        typer.echo(f"hard negatives: {'KEEP - train with --hard-negatives' if r['hard_negatives'] else 'DISCARD'}")
     if write:
         typer.echo(f"written to {write_kept(r['kept'])} - commit it, then run the one-time held-out check")
 
