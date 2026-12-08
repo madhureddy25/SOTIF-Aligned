@@ -1,0 +1,199 @@
+# Related work and what is new here
+
+Literature check done in December 2026: about 25 targeted web searches across ten research areas, and full-text
+reading of the four closest systems (Semantic-Drive, AIDE, VLM-AutoDrive, the failure-taxonomy paper). It is a
+careful search, not a systematic review: papers that are very recent, paywalled or industry-internal may be
+missing, and entries marked *(abstract)* were checked from abstracts or summaries only.
+
+## Bottom line
+
+No published work found does what SOTIF-Aligned does **end to end**: raw dashcam video -> mined near-miss windows
+(tracking and kinematic interaction cues, learned scorer) -> VLM diagnosis checked by rules -> clustered,
+SOTIF-tagged failure modes -> detector retraining measured again, on one consumer GPU, with held-out, confound,
+blind-human and paired-bootstrap controls.
+
+Each component on its own has prior art. The contribution is the **combination**, the **evaluation discipline**,
+and several **negative results** that agree with, and add evidence to, recent findings by others.
+
+## Closest systems, side by side
+
+✓ = does it, ~ = partly, ✗ = does not (as far as the paper shows).
+
+| System | Real dashcam video | Mines long video into windows | Tracking / kinematic cues | VLM explanation | Failure-mode taxonomy | SOTIF tags | Retrain + re-measure | Held-out + human + paired stats | Local consumer GPU |
+|---|---|---|---|---|---|---|---|---|---|
+| **SOTIF-Aligned (this repo)** | ✓ Nexar | ✓ | ✓ | ✓ local, rule-checked | ✓ 56 modes | ✓ | ✓ CODA + Nexar | ✓ | ✓ RTX 3050 6 GB |
+| Semantic-Drive [1] | ~ nuScenes cameras | ✗ single frames | ✗ | ✓ VLM consensus | ✗ retrieval index | ✗ | ✗ | ~ 108-frame gold set | ✓ RTX 3090 24 GB |
+| VLM-AutoDrive [2] (NVIDIA) | ✓ Nexar | ~ 4-6 s chunks, classified | ✗ | ✓ fine-tuned | ✗ | ✗ | ✗ (VLM post-training) | ~ 198-clip test set | ✗ 32x H100 |
+| AIDE [3] (CVPR 2024) | ✗ image datasets | ✗ | ✗ | ✓ issue finder | ✗ | ✗ | ✓ novel classes | ~ | ? |
+| Failure taxonomies from logs [4] | ~ simulated / In-D driving | ✗ | ✗ | ✓ | ✓ | ✗ | ~ guided data collection | ~ | ? |
+| Nexar challenge / BADAS [5, 6] | ✓ Nexar | ~ per-clip prediction | ? | ✗ | ✗ | ✗ | ✗ | ✓ challenge test set | ? |
+| DriveSOTIF [7] | ✗ curated SOTIF scenes | ✗ | ✗ | ✓ fine-tuned MLLM | ✗ | ✓ perception SOTIF | ✗ | ~ | ~ 1B model |
+| ScVLM [8] | ✓ SHRP2 | ✗ events given | ✗ | ✓ | ~ 16 conflict types | ✗ | ✗ | ~ | ? |
+| Hierarchical incident reports [9] | ✓ 2COOOL | ~ finds the incident frame | ✗ | ✓ | ✗ | ✗ | ✗ | ~ leaderboard | ✗ GLM-4.5V |
+| Near-miss incident DB [10] | ✓ taxi recorders | ✓ | ~ TTC labels | ✗ | ✗ | ✗ | ~ | ~ | ? |
+
+## By area
+
+### 1. Accident anticipation and near-miss detection from dashcam video
+- **Benchmarks:** DAD, CCD, DoTA, DADA-2000, A3D, reviewed in a 147-paper survey [11]; Nexar 2025 [5]; the
+  Japanese taxi near-miss database [10]; SAVeD [12]. Methods are per-clip or per-frame scorers (graphs, LSTMs,
+  transformers) judged by AP and mean time-to-accident.
+- **Kinematic and edge approaches:** SHRP2 kinematic-trigger work [13], and a dashcam near-crash detector built on
+  bounding-box TTC [14].
+- **Our difference:** we treat the task as **mining** (windows, recall at a fixed false-window rate, fraction of video
+  discarded) rather than clip classification, and feed what we find into explanation and taxonomy.
+- **Shortcut risk is recognised but rarely tested:** DAD fixes the accident at frame 90 [11]; CCD is "near-perfect for
+  all models" [11]; EQ-TAA calls background confounding a core problem [15]. Our within-clip AUC (0.938) is a direct
+  test of the timing shortcut, which we did not find reported elsewhere for Nexar.
+
+### 2. VLMs for safety-critical driving video
+- **Systems and benchmarks:** VLM-AutoDrive [2], ScVLM [8], INSIGHT [16], RAC3 [17], DVBench [18], RoadSafe365 [19],
+  AUTOPILOT-VQA [20], VRU-Accident [21], MM-AU [22], the 2COOOL challenge [9, 23].
+- **Shared finding:** zero-shot VLMs do poorly on rare events and on causal "why" questions. VLM-AutoDrive reports
+  zero-shot Cosmos-Reason1 collision recall of 0.000; DVBench reports no model above 40%; VRU-Accident and CrashSight
+  report weak causal reasoning.
+- **Our matching result:** a local 8B VLM agreed with a blind human reviewer at only kappa 0.07 (journal #20). So the VLM
+  explains events, but never decides what counts as one. Deterministic rules and a critic keep its output valid
+  (99.97% valid JSON over 3,360 calls).
+
+### 3. SOTIF (ISO 21448) and triggering conditions
+- **Prior work:**
+  - Bayesian-network discovery of triggering conditions on LiDAR data [24];
+  - triggering-condition ontologies [25];
+  - the PeSOTIF dataset [26] and DriveSOTIF [7];
+  - STEAM/MoSAFE error models [27];
+  - SinD 2.0, with trajectory-based SOTIF labels from drones [28];
+  - an agentic framework that turns triggering conditions into simulation scenarios [29].
+- **Our difference:** none of these mines real dashcam video for **Area 3 (unknown unsafe) candidates** and tags the
+  resulting clusters by triggering condition. Most start from curated scenes, expert models or simulation.
+
+### 4. Failure discovery and taxonomies
+- **Slice discovery:** Domino [30], Spotlight, and work on predefined weakness dimensions [31] cluster a model's errors in
+  embedding space.
+- **Failure taxonomies from logs:** [4] uses a VLM to explain failures and an LLM to cluster them into a taxonomy, and
+  reports that clustering in reasoning space beats perceptual embeddings.
+- **Corner-case taxonomies:** Bogdoll and Heidecker [32]; trajectory corner cases [33]; a distribution-based view [34].
+- **Our difference:** we cluster **real-world near-miss events** (856 events -> 56 modes) and attach SOTIF tags,
+  rather than errors of a single model or simulated runs.
+
+### 5. Data engines: mine, retrain, measure again
+- **AIDE [3]:** finds missing classes, retrieves and pseudo-labels images, and retrains (+2.3 AP on novel classes).
+  It targets missing classes in image datasets, not near-miss events in video.
+- **Others:** VLM-C4L [35]; CODA [36], a corner-case benchmark used only for evaluation; active learning in embedding
+  space [37]; SSE [38]; industry data engines (Tesla, Waymo, Nexar) that are not published in this form.
+- **Our difference:** the retraining data comes **from the mined near-misses themselves**, and the result is checked
+  two ways:
+  - CODA corner-case recall 0.34 -> 0.82, AP 0.334 -> 0.549;
+  - a paired Nexar re-mine, with a **size control** showing that about half of the gain came from model size (#19).
+
+  We found no data-engine paper that separates model size from fine-tuning this way.
+
+### 6. Autonomous research loops and their statistics
+- **Prior work:** Karpathy-style keep/discard loops [39], labloop [40], an auditable economics variant [41], and AI-scientist
+  surveys that name post-hoc selection bias as a main failure mode [42].
+- **The closest statistical work (NeurIPS 2026):**
+  - "Separating Real Improvements from Lucky Runs" [43]: in nanoGPT, picking the best of 32 seeds creates a gain
+    2.7x the meaningful-effect threshold, even though nothing changed.
+  - "Your Research Loop Is Measuring Noise" [44]: best-of-one keeps 49.9% of truly neutral candidates, and the
+    authors propose e-process accept rules.
+- **Our relation:** we reached the same diagnosis independently and fixed it with a different tool:
+  - a paired clip bootstrap for the gain (#21);
+  - a paired bootstrap of the false-windows guardrail, with the threshold re-chosen on every draw (#21).
+
+  The **guardrail** part is not covered by [43, 44], and nobody else applies such a loop to driving-safety mining.
+  Under these rules, 12 of 13 cues are noise and one survives.
+
+## What is genuinely new, stated carefully
+
+1. **An end-to-end, open, single-GPU pipeline** from raw dashcam video to SOTIF-tagged failure modes with measured
+   retraining. Semantic-Drive [1] is the closest local system, but it works on single frames, retrieves scenes, and
+   does no tracking, taxonomy, SOTIF tags or retraining.
+2. **Near-miss mining framed as an operating point:** recall at a fixed false-window rate and fraction of video
+   discarded, rather than clip AUC alone.
+3. **Interaction cues over data scale:** more training clips did not help; road-user interaction cues raised step AUC
+   0.85 -> 0.92 and nearly halved false windows.
+4. **Evaluation controls that, together, we did not find elsewhere in this field:**
+   - a locked held-out set;
+   - a within-clip confound test;
+   - a detector-size control;
+   - a blind three-arm human review with sensitivity gating and Rogan-Gladen correction;
+   - paired-bootstrap keep rules for both the metric and its guardrail.
+5. **Negative results reported as results:** the local VLM is not a valid judge; fine-tuning's Nexar gain is half
+   model size; lane cues are unnecessary; 12 of 13 candidate cues are noise.
+
+## What is not new (say so to a reviewer)
+
+- Each component exists: detectors and trackers, TTC-style cues, VLM explanations, clustering, retraining loops,
+  autoresearch.
+- Industry runs fleet-scale data engines on the same idea, unpublished and at far larger scale.
+- The scale here is small: one dataset for mining (Nexar, 1,500 + 1,300 clips), one for remediation (CODA), and
+  one human reviewer.
+
+**Safe claim:**
+> To our knowledge, the first open, single-GPU pipeline that goes from raw dashcam video to SOTIF-tagged failure
+> modes with measured detector retraining, evaluated with held-out, confound, blind-human and paired-bootstrap
+> controls.
+
+## References
+
+1. Guillen-Perez, *Semantic-Drive: Democratizing Long-Tail Data Curation via Open-Vocabulary Grounding and
+   Neuro-Symbolic VLM Consensus*, arXiv 2512.12012 (2025). https://arxiv.org/html/2512.12012v2
+2. Bhat et al. (NVIDIA), *VLM-AutoDrive*, arXiv 2603.18178 (2026). https://arxiv.org/html/2603.18178
+3. Liang et al., *AIDE: An Automatic Data Engine for Object Detection in Autonomous Driving*, CVPR 2024,
+   arXiv 2403.17373. https://arxiv.org/abs/2403.17373
+4. *Unsupervised Discovery of Failure Taxonomies from Deployment Logs*, arXiv 2506.06570. https://arxiv.org/pdf/2506.06570
+5. Moura et al., *Nexar Dashcam Collision Prediction Dataset and Challenge*, CVPRW 2025, arXiv 2503.03848.
+   https://arxiv.org/abs/2503.03848
+6. Goldshmidt et al., *BADAS: Context Aware Collision Prediction Using Real-World Dashcam Data*, arXiv 2510.14876.
+   https://arxiv.org/html/2510.14876v1 *(abstract)*
+7. *DriveSOTIF: Advancing SOTIF Through Multimodal Large Language Models*, arXiv 2505.07084.
+   https://arxiv.org/html/2505.07084 *(abstract)*
+8. Shi et al., *ScVLM*, WACV 2025 workshops, arXiv 2410.00982. https://arxiv.org/abs/2410.00982 *(abstract)*
+9. *Hierarchical Reasoning with Vision-Language Models for Incident Reports from Dashcam Videos*, arXiv 2510.12190.
+   https://arxiv.org/abs/2510.12190 *(abstract)*
+10. Kataoka et al., *Drive Video Analysis for the Detection of Traffic Near-Miss Incidents*, arXiv 1804.02555.
+    https://arxiv.org/pdf/1804.02555 *(abstract)*
+11. *Deep Learning Advances in Vision-Based Traffic Accident Anticipation: A Comprehensive Review*, arXiv 2505.07611.
+    https://arxiv.org/pdf/2505.07611 *(abstract)*
+12. *SAVeD: a first-person social-media video dataset for ADAS near-miss and crash analyses*, arXiv 2512.17724.
+    https://arxiv.org/pdf/2512.17724 *(abstract)*
+13. Khattak et al., inferring safety-critical events from vehicle kinematics (ORNL, 2022).
+    https://www.ornl.gov/publication/inferring-safety-critical-events-vehicle-kinematics-naturalistic-driving-environment *(abstract)*
+14. Edge-based near-crash detection on dashcams, arXiv 2008.00549. https://arxiv.org/pdf/2008.00549.pdf *(abstract)*
+15. *EQ-TAA: Equivariant Traffic Accident Anticipation*, arXiv 2506.10002. https://arxiv.org/html/2506.10002v1 *(abstract)*
+16. *INSIGHT*, arXiv 2502.00262. https://arxiv.org/pdf/2502.00262 *(abstract)*
+17. *RAC3*, arXiv 2412.11050. https://arxiv.org/pdf/2412.11050 *(abstract)*
+18. Zeng et al., *Are Vision LLMs Road-Ready? (DVBench)*, arXiv 2504.14526. https://arxiv.org/abs/2504.14526 *(abstract)*
+19. *RoadSafe365*, arXiv 2602.07212. https://arxiv.org/html/2602.07212 *(abstract)*
+20. *AUTOPILOT-VQA*, arXiv 2607.08745. https://arxiv.org/pdf/2607.08745 *(abstract)*
+21. *VRU-Accident*, arXiv 2507.09815. https://arxiv.org/html/2507.09815v2 *(abstract)*
+22. *When, Where, and What? accident anticipation and localization with LLMs (MM-AU based)*, arXiv 2407.16277.
+    https://arxiv.org/html/2407.16277v2 *(abstract)*
+23. *2COOOL: Challenge of Out-Of-Label Hazards*, ICCV 2025 workshop, arXiv 2508.21080. https://arxiv.org/pdf/2508.21080 *(abstract)*
+24. *Discovery of Perception Performance Limiting Triggering Conditions in Automated Driving*, arXiv 2303.04037.
+    https://arxiv.org/pdf/2303.04037 *(abstract)*
+25. Perception triggering-condition ontology, arXiv 2210.08724. https://arxiv.org/pdf/2210.08724v1.pdf *(abstract)*
+26. *PeSOTIF*, arXiv 2211.03402. https://arxiv.org/pdf/2211.03402.pdf *(abstract)*
+27. *STEAM & MoSAFE*, arXiv 2312.09559. https://arxiv.org/pdf/2312.09559 *(abstract)*
+28. *SinD 2.0*, arXiv 2607.16943. https://arxiv.org/html/2607.16943 *(abstract)*
+29. *A Local Agentic AI Framework to Generate Edge Case Scenarios for Safety Assurance*, arXiv 2610.13479.
+    https://arxiv.org/pdf/2610.13479 *(abstract)*
+30. Eyuboglu et al., *Domino*, ICLR 2022, arXiv 2203.14960. https://arxiv.org/abs/2203.14960 *(abstract)*
+31. *Detecting Systematic Weaknesses in Vision Models along Predefined Human-Understandable Dimensions*,
+    arXiv 2502.12360. https://arxiv.org/pdf/2502.12360 *(abstract)*
+32. Bogdoll et al., *Description of Corner Cases in Automated Driving*, arXiv 2109.09607. https://arxiv.org/pdf/2109.09607 *(abstract)*
+33. Rösch et al., *Space, Time, and Interaction: corner cases in trajectory datasets*, arXiv 2210.08885.
+    https://arxiv.org/abs/2210.08885 *(abstract)*
+34. *A Machine Learning Perspective on Automated Driving Corner Cases*, arXiv 2510.10653. https://arxiv.org/pdf/2510.10653 *(abstract)*
+35. *VLM-C4L*, arXiv 2503.23046. https://arxiv.org/pdf/2503.23046 *(abstract)*
+36. Li et al., *CODA: A Real-World Road Corner Case Dataset*, ECCV 2022, arXiv 2203.07724. https://arxiv.org/pdf/2203.07724
+37. Jarl et al., *Active Learning of Driving Scenario Trajectories*, arXiv 2108.03217. https://arxiv.org/abs/2108.03217 *(abstract)*
+38. *SSE: Multimodal Semantic Data Selection and Enrichment*, arXiv 2409.13860. https://arxiv.org/html/2409.13860v1 *(abstract)*
+39. Karpathy-style autoresearch loops, e.g. arXiv 2603.17381. https://arxiv.org/pdf/2603.17381 *(abstract)*
+40. labloop. https://pypi.org/project/labloop/
+41. Auditable research-loop protocol, arXiv 2606.14945. https://arxiv.org/html/2606.14945 *(abstract)*
+42. *The More You Automate, the Less You See*, arXiv 2509.08713. https://arxiv.org/html/2509.08713v2 *(abstract)*
+43. *Separating Real Improvements from Lucky Runs in Autonomous ML Research*, NeurIPS 2026.
+    https://neurips.cc/virtual/2026/157611 *(abstract)*
+44. *Your Research Loop Is Measuring Noise: Accept Rules for Autonomous Experimentation*, NeurIPS 2026.
+    https://neurips.cc/virtual/2026/156529 *(abstract)*
