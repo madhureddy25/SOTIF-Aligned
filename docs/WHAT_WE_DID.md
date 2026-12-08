@@ -357,6 +357,32 @@ This is the part that makes the results credible — we did not paper over anyth
     guardrails; the multiple-testing caveat of #15 (13 tries) is reduced, since the kept cue's interval clears zero
     by a margin, but not removed.
 
+22. **Two targeted false-alarm fixes both fail on the training clips; the held-out clips stay untouched.** The
+    blind review (#20) showed the ~2.3 false windows/min are genuine false alarms, 13% of them the car's own hard
+    braking with no road user in conflict. Two pre-planned fixes, judged by the paired referee (#21) on the 1,300
+    training clips (XGBoost, GPU, v8 features, on top of the working model with z.edge_close_vehicles):
+    - **z.brake_no_conflict** (drop in camera expansion vs. the previous ~1 s, damped by the fastest closing road
+      user): AUC 0.9200 -> 0.9202, paired gain **+0.0003 [-0.0005, +0.0010]**; false windows 1.73 -> 1.75/min,
+      change +0.01 [-0.54, +0.64]. DISCARD.
+    - **Hard-negative retraining** (inner clip-grouped CV inside every outer fold finds the top 5% scored
+      ordinary-driving steps of the training rows; they are repeated 3x): AUC 0.9200 -> 0.9179, paired gain
+      **-0.0005 [-0.0018, +0.0008]**; false windows 1.73 -> 1.92/min, change +0.19 [-0.50, +0.81]. DISCARD.
+
+    Since neither passed, the one-time held-out check was not run (the script stops before it, by design).
+
+    Readings: (1) the braking cue adds nothing because the model already has the signed ego-motion inputs (e.decel,
+    e.pitch_dir) and the closing cues, and a booster learns "braking and nothing closing" from them itself - the
+    braking false alarms look, in the tracks, like braking before a real conflict; (2) the model's worst false
+    alarms are not under-weighted mistakes it can fix by studying harder - repeating them slightly hurt, so they
+    behave like genuinely ambiguous moments, not easy negatives; (3) both point the same way as #15 and #20: the
+    track and ego-motion features are saturated near AUC 0.92, and what separates a hard brake *for* someone from
+    one for nothing is not in them. The next lever is information the features lack - a second-stage video look at
+    the flagged windows (a video VLM, checked against the 233 human-reviewed clips) - not more weighting or cues.
+
+    Limits: false windows/min on training CV has a 95% interval about +-0.6/min wide, so an effect the size of the
+    braking share (~0.2/min) could not be detected here either way; the AUC, the more sensitive measure, also showed
+    none. Both options stay in the code, off by default (`--hard-negatives`, catalog cue).
+
 Each fix is a separate commit with the evidence in its message.
 
 ---
@@ -380,6 +406,8 @@ Each fix is a separate commit with the evidence in its message.
   needs labels the rules do not read — human review or CARLA counterfactuals.
 - **Lane-relative cues (Phase B):** lane position needs pixels the perception cache does not keep; a
   decode-only pass (no detector) would add it. Worth it only if the confound check leaves headroom.
+- **False alarms (~2.3/min):** the two feature/training fixes failed (#22); the remaining lever is a
+  second-stage video look at flagged windows.
 - **Real-time / on-vehicle:** out of scope; this is an offline analysis and triage tool.
 - **Perception-failure causes** aren't independently validated (needs CARLA counterfactuals or human review).
 
