@@ -1055,14 +1055,30 @@ def review_sheet(run: Path = typer.Option(..., help="Rescored run (clips/*.json 
 @app.command("review-judge")
 def review_judge(run: Path = typer.Option(..., help="Run with review_key.json and review_clips/"),
                  config: Path | None = typer.Option(None, help="Override YAML (vlm backend/model)"),
-                 frames: int = typer.Option(10, help="Frames sampled per clip for the judge")):
+                 frames: int = typer.Option(10, help="Frames sampled per clip for the judge"),
+                 video_model: str = typer.Option("", help="Native-video judge (transformers), e.g. "
+                                                 "Qwen/Qwen3-VL-2B-Instruct; empty = the configured backend"),
+                 fps: float = typer.Option(4.0, help="Video judge: frames per second given to the model"),
+                 max_frames: int = typer.Option(32, help="Video judge: frame cap per clip"),
+                 load_4bit: bool = typer.Option(False, help="Video judge: 4-bit weights (needs bitsandbytes)"),
+                 out: Path | None = typer.Option(None, help="Verdict CSV (default <run>/review_judge.csv; give each "
+                                                 "judge its own file - the run resumes from it)")):
     """Independent blind VLM judge on the review clips (no telemetry, resumable)."""
     from .eval.review import judge_review
     from .vlm.factory import build_backend
 
-    cfg = load_config(config)
-    out = judge_review(run, build_backend(cfg), frames,
+    if video_model:
+        from .vlm.hf_video import HFVideoBackend
+
+        backend = HFVideoBackend(video_model, fps, max_frames, load_4bit=load_4bit)
+    else:
+        backend = build_backend(load_config(config))
+    out = judge_review(run, backend, frames, out_csv=out,
                        progress=lambda n, t: typer.echo(f"  judged {n}/{t}") if n % 10 == 0 or n == t else None)
+    st = backend.stats.as_dict()
+    if st["calls"]:
+        typer.echo(f"calls {st['calls']}, valid JSON first try {st['json_validity']:.3f}, failures {st['failures']}, "
+                   f"{st['mean_s']:.1f} s per clip")
     typer.echo(f"Judge verdicts: {out.resolve()}")
 
 
@@ -1083,6 +1099,9 @@ def review_score(run: Path = typer.Option(..., help="Run folder holding review_k
         c = r["flagged_vs_unflagged_close_call"]
         typer.echo(f"  close calls: flagged {c['flagged']:.2f} vs unflagged {c['unflagged']:.2f} "
                    f"(difference {c['difference']:+.2f}, one-sided Fisher p={c['fisher_p_one_sided']:.4f})")
+        fl = r["second_stage_filter"]
+        typer.echo(f"  as a second-stage filter: keeps {fl['near_miss_kept']:.2f} of near-misses, removes "
+                   f"{fl['false_alarms_removed']:.2f} of false alarms (cant_tell is kept)")
         top = sorted(r["arms"]["flagged_normal"]["causes_of_non_conflicts"].items(), key=lambda kv: -kv[1])
         tagged = ", ".join(f"{k} {n}" for k, n in top if n)
         typer.echo(f"  causes of flagged non-conflicts: {tagged or 'none tagged'}")

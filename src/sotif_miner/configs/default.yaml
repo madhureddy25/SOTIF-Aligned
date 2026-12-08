@@ -73,8 +73,9 @@ remediation:
   lookalikes_per_cluster: 50
   forgetting_epsilon_ap: 0.5
 vlm:
-  backend: ollama          # ollama (local GPU) | vllm (OpenAI-compatible server)
+  backend: ollama          # ollama (local GPU) | vllm (OpenAI-compatible server) | hf-video (native video, transformers)
   ollama: {base_url: "http://localhost:11434", model: "qwen3-vl:4b-instruct", num_ctx: 8192, timeout_s: 600}
   vllm: {base_url: "http://localhost:8000/v1", model: "Qwen/Qwen3-VL-8B-Instruct", disable_thinking: true}
+  hf_video: {model: "Qwen/Qwen3-VL-2B-Instruct", fps: 4, max_frames: 32, max_side: 448, load_4bit: false}
   max_tokens: 2048
   image_max_side: 768      # long side of every image sent to the VLM

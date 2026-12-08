@@ -275,6 +275,19 @@ Score everything together — open `review_key.json` only afterwards:
 ```
 sotif-miner review-score --run runs\nexar_heldout_v6_drop --answers $env:USERPROFILE\Downloads\review_answers_<name>.csv --answers runs\nexar_heldout_v6_drop\review_judge.csv --out-json runs\review_scores.json
 ```
+Native-video judge (journal #23): a small Qwen3-VL watches each whole clip at 4 frames/s instead of 10 stills, on
+your GPU via transformers (2B in bf16; 4B in 4-bit). One command installs it, runs both and scores them against
+your answers and the old judge, including "as a second-stage filter: keeps X of near-misses, removes Y of false
+alarms":
+```
+& D:\work\SOTIF-Aligned\scripts\video_judge.ps1          # add -Skip4B to run only the 2B model
+```
+By hand: `sotif-miner review-judge --run runs\nexar_heldout_v6_drop --video-model Qwen/Qwen3-VL-2B-Instruct
+--out runs\nexar_heldout_v6_drop\review_judge_video_2b.csv` (give each judge its own `--out`; runs resume from it).
+Decision rule (set before running): the video judge is worth a second stage only if it keeps >= 90 % of the
+near-misses AND removes >= 30 % of the flagged false alarms; it is a better judge if its close-call kappa with
+you beats the old still-frame judge's.
+
 Decision rules (set before reviewing): near-miss controls recognised < 70 % -> the review is not reliable;
 flagged vs unflagged close-call rates (Fisher test) -> does the model find real close calls above the base rate;
 "adjacent lane" in >= 30 % of flagged non-conflicts -> build lane-relative cues (corridor fix first).

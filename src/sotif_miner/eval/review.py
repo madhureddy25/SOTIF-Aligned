@@ -28,6 +28,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from ..vlm.base import VLMError
+
 VERDICTS = [("close_call", "Real close call / collision"), ("hard_brake", "Hard braking, no conflict"),
             ("normal", "Normal driving"), ("cant_tell", "Can't tell")]
 VERDICT_KEYS = [v for v, _ in VERDICTS]
@@ -183,6 +185,17 @@ neighbouring lane), lead_braking, stopped_traffic, turning_vehicle, cut_in, pede
 glare_night_weather, camera_artifact, other.
 Reply with JSON only."""
 
+VIDEO_PROMPT = """This is a dashcam video of {dur:.1f} s, seen from the camera car.
+Decide what happens to the camera car:
+- close_call: a collision, or another road user comes dangerously close or forces an evasive action
+  (hard braking or swerving to avoid a conflict);
+- hard_brake: the camera car brakes or stops sharply, but no other road user is in conflict with it;
+- normal: ordinary driving, including routine stops and slow traffic;
+- cant_tell: the video does not show enough to decide.
+In "causes", list what in the scene could make it look risky (empty if nothing): adjacent_lane (traffic in a
+neighbouring lane), lead_braking, stopped_traffic, turning_vehicle, cut_in, pedestrian_cyclist, parked_vehicle,
+glare_night_weather, camera_artifact, other."""
+
 
 def sample_frames(clip: Path, n: int) -> list:
     import cv2
@@ -219,8 +232,21 @@ def judge_review(run: Path, backend, n_frames: int = 10, out_csv: Path | None = 
             if item in done:
                 continue
             k = key[item]  # only the clip times are used: the judge never sees the kind
-            frames = sample_frames(run / "review_clips" / f"{int(item):03d}.mp4", n_frames)
+            clip = run / "review_clips" / f"{int(item):03d}.mp4"
             dur = k["clip_end_s"] - k["clip_start_s"]
+            if hasattr(backend, "generate_video"):  # native-video judge: the whole clip, not stills
+                try:
+                    j = backend.generate_video(clip, VIDEO_PROMPT.format(dur=dur), Judgement, system=JUDGE_SYSTEM)
+                    w.writerow([item, j.verdict, ";".join(j.causes), j.reason, f"vlm:{backend.name}",
+                                f"{j.confidence:.2f}"])
+                except VLMError as e:  # bad answer or unreadable clip: record it. Out of memory, a failed model
+                    # load etc. stop the run instead, so a resume retries those clips rather than keeping errors
+                    w.writerow([item, "cant_tell", "", f"judge error: {e}", f"vlm:{backend.name}", 0.0])
+                fh.flush()
+                if progress:
+                    progress(n, len(items))
+                continue
+            frames = sample_frames(clip, n_frames)
             if not frames:
                 w.writerow([item, "cant_tell", "", "no frames decoded", f"vlm:{backend.name}", 0.0])
                 continue
@@ -260,6 +286,17 @@ def _arm_stats(ans: dict[int, dict], key: dict[int, dict], kind: str) -> dict:
     return out
 
 
+def second_stage_filter(arms: dict) -> dict:
+    """The rater used as a filter on flagged windows: a window is dropped only on a confident "no conflict"
+    (normal or hard_brake); close_call and cant_tell keep it. Near-miss arm -> share kept; flagged-normal arm (the
+    real false alarms) -> share removed."""
+    def share(kind, verdicts):
+        d = arms[kind]
+        return sum(d["verdicts"][v]["k"] for v in verdicts) / d["n"] if d["n"] else float("nan")
+    return {"near_miss_kept": share("near_miss", ("close_call", "cant_tell")),
+            "false_alarms_removed": share("flagged_normal", ("normal", "hard_brake"))}
+
+
 def score_review(answer_csvs: list[Path], key_json: Path) -> dict:
     key = {int(k): v for k, v in json.loads(key_json.read_text()).items()}
     raters = {}
@@ -277,6 +314,7 @@ def score_review(answer_csvs: list[Path], key_json: Path) -> dict:
         out["raters"][name] = {
             "answered": len(ans), "arms": arms,
             "near_miss_recognised": arms["near_miss"]["verdicts"]["close_call"],
+            "second_stage_filter": second_stage_filter(arms),
             "flagged_vs_unflagged_close_call": {
                 "flagged": kf / nf if nf else float("nan"), "unflagged": ku / nu if nu else float("nan"),
                 "difference": (kf / nf - ku / nu) if nf and nu else float("nan"),
