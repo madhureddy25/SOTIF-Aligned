@@ -146,7 +146,11 @@ def nexar(root: Path = typer.Option(..., help="Nexar dataset root, e.g. D:\\data
     clips = []
     for lab in ("positive", "negative"):
         clips += load_nexar(root, split, labels=(lab,), limit=limit or None, skip=skip)
-    detector = build_detector(cfg)
+    _mine_clips(clips, out, cfg, build_detector(cfg), stride)
+    nexar_eval(run=out, root=root, split=split, bootstrap=0, out_metrics=None, metrics_kind="", dataset="nexar")
+
+
+def _mine_clips(clips, out: Path, cfg, detector, stride: int) -> None:
     for i, c in enumerate(clips, 1):
         if (out / "clips" / f"{c.clip_id}.json").exists():
             continue
@@ -158,7 +162,53 @@ def nexar(root: Path = typer.Option(..., help="Nexar dataset root, e.g. D:\\data
                      "alert_s": c.alert_in_clip_s()}, feats, impl, last)
         typer.echo(f"[{i}/{len(clips)}] {c.path.name} {'POS' if c.positive else 'neg'}: "
                    f"{len(windows)} windows ({time.time() - t0:.1f}s)")
-    nexar_eval(run=out, root=root, split=split, bootstrap=0, out_metrics=None, metrics_kind="")
+
+
+@app.command("ccd-check")
+def ccd_check(root: Path = typer.Option(..., help="Car Crash Dataset root, e.g. D:\\data\\ccd")):
+    """Check a CCD download before mining: counts, parsed labels, accident onset times, video fps/length."""
+    from collections import Counter
+
+    import numpy as np
+
+    from .datasets.ccd import find_layout, load_ccd, read_annotations
+
+    ann_file, crash, normal = find_layout(root)
+    ann = read_annotations(ann_file)
+    clips = load_ccd(root)
+    pos = [c for c in clips if c.positive]
+    neg = [c for c in clips if not c.positive]
+    typer.echo(f"annotations: {ann_file} ({len(ann)} lines parsed)")
+    typer.echo(f"crash clips with an accident frame and a video: {len(pos)}; normal clips: {len(neg)}")
+    if not pos or not neg:
+        raise typer.BadParameter(f"expected videos in {crash} and {normal}")
+    lens = Counter(len(a["labels"]) for a in ann.values())
+    typer.echo(f"labels per line: {dict(lens)}")
+    sample = pos[:: max(1, len(pos) // 20)] + neg[:: max(1, len(neg) // 20)]
+    typer.echo("sampled videos: fps " + ", ".join(sorted({f"{c.fps:g}" for c in sample}))
+               + f"; length {min(c.duration_s for c in sample):.1f}-{max(c.duration_s for c in sample):.1f} s")
+    on = np.array([c.event_in_clip_s() for c in pos])
+    typer.echo(f"accident onset (s): median {np.median(on):.1f}, 10-90% {np.percentile(on, 10):.1f}-"
+               f"{np.percentile(on, 90):.1f}; share >= 2.0 s (after the miner's warm-up): {np.mean(on >= 2.0):.2f}")
+    for k in ("light", "weather", "scene"):
+        typer.echo(f"{k}: {dict(Counter(getattr(c, k) for c in pos))}")
+
+
+@app.command()
+def ccd(root: Path = typer.Option(..., help="Car Crash Dataset root, e.g. D:\\data\\ccd"),
+        out: Path = typer.Option(Path("runs/ccd"), help="Output folder"),
+        config: Path | None = typer.Option(None, help="Override YAML (use the Nexar preset, as for training)"),
+        stride: int = typer.Option(1, help="Process every Nth frame (CCD is 10 fps; Nexar used 3 of ~30 fps)"),
+        limit: int = typer.Option(0, help="Clips per label (0 = all)")):
+    """Mine the Car Crash Dataset with the same perception and features as Nexar (resumable). Score the windows
+    of a Nexar-trained model with `rescore --model` and `nexar-eval --dataset ccd`."""
+    from .datasets.ccd import load_ccd
+    from .perception.detector import build_detector
+
+    cfg = load_config(config)
+    clips = load_ccd(root, limit=limit or None)
+    _mine_clips(clips, out, cfg, build_detector(cfg), stride)
+    nexar_eval(run=out, root=root, split="train", bootstrap=0, out_metrics=None, metrics_kind="", dataset="ccd")
 
 
 @app.command()
@@ -1112,18 +1162,80 @@ def review_score(run: Path = typer.Option(..., help="Run folder holding review_k
         out_json.write_text(json.dumps(s, indent=2))
 
 
+@app.command("review-pack")
+def review_pack_cmd(run: Path = typer.Option(..., help="Run folder holding review.html + review_clips/"),
+                    out: Path | None = typer.Option(None, help="Zip to write (default <run>/review_pack.zip)")):
+    """Zip the blind review page + clips (never the answer key) to send to a second reviewer."""
+    from .eval.expert import review_pack
+
+    z = review_pack(run, out)
+    typer.echo(f"Send this to the second reviewer: {z.resolve()} ({z.stat().st_size / 1e6:.0f} MB)")
+    typer.echo("Their CSV is scored with review-score, next to yours (--answers twice): kappa = inter-rater agreement.")
+
+
+@app.command("expert-sheet")
+def expert_sheet(cards: Path = typer.Option(Path("results/diagnosis/near_miss_cards.jsonl"),
+                                            help="Trigger cards (jsonl) whose tags are checked"),
+                 out: Path = typer.Option(Path("runs/expert_check"), help="Output folder (page, clips, key)"),
+                 n: int = typer.Option(50, help="Events to sample at random"),
+                 seed: int = typer.Option(0, help="Sampling seed"),
+                 assignments: Path | None = typer.Option(Path("results/taxonomy/assignments.json"),
+                                                         help="Failure-mode assignments (recorded in the key)")):
+    """Blind expert check of the SOTIF tags: cut clips of sampled events and build the tagging page."""
+    from .eval.expert import build_expert_sheet
+
+    page, key = build_expert_sheet(cards, out, n, seed, assignments=assignments if assignments and assignments.exists()
+                                   else None, progress=lambda i, t: typer.echo(f"  cut {i}/{t}") if i % 10 == 0 or i == t else None)
+    typer.echo(f"Page: {page.resolve()}\nKey (do not show the expert): {key.resolve()}")
+
+
+@app.command("expert-score")
+def expert_score(key: Path = typer.Option(Path("runs/expert_check/expert_key.json"), help="expert_key.json"),
+                 answers: list[Path] = typer.Option(..., help="Expert CSVs (repeatable)"),
+                 out_json: Path | None = typer.Option(None, help="Also write the scores as JSON")):
+    """Agreement of expert tags with the pipeline's SOTIF tags, per field (share, Wilson CI, kappa)."""
+    from .eval.expert import score_expert
+
+    s = score_expert(answers, key)
+    rule = s["rule"]
+    typer.echo(f"{s['items']} events; a field is expert-supported if agreement >= {rule['min_agree']:.0%} "
+               f"and kappa >= {rule['min_kappa']}")
+    for name, r in s["raters"].items():
+        h = r["hazard_visible"]
+        typer.echo(f"\n== {name} ({r['answered']} answered): hazardous event visible {h['share']:.2f} "
+                   f"[{h['ci95'][0]:.2f},{h['ci95'][1]:.2f}] (n={h['n']})")
+        for f, d in r["fields"].items():
+            verdict = "SUPPORTED" if d["supported"] else "not supported"
+            typer.echo(f"  {f:21s} agree {d['share']:.2f} [{d['ci95'][0]:.2f},{d['ci95'][1]:.2f}] n={d['n']:2d}  "
+                       f"kappa {d['kappa']:.2f}  {verdict}")
+            for x in d["top_disagreements"][:3]:
+                typer.echo(f"      pipeline {x['pipeline']} -> expert {x['expert']}: {x['n']}")
+    for pair, ks in s["agreement"].items():
+        typer.echo(f"\nexperts {pair}: " + ", ".join(f"{f} kappa {k:.2f}" for f, k in ks.items()))
+    if out_json:
+        out_json.write_text(json.dumps(s, indent=2))
+
+
 @app.command("nexar-eval")
 def nexar_eval(run: Path = typer.Option(..., help="Folder written by `sotif-miner nexar`"),
                root: Path = typer.Option(..., help="Nexar dataset root"),
                split: str = typer.Option("train"),
                bootstrap: int = typer.Option(0, help="Bootstrap resamples for 95% CIs (e.g. 2000); 0 = off"),
                out_metrics: Path | None = typer.Option(None, help="Write metrics (with CIs) to this JSON"),
-               metrics_kind: str = typer.Option("", help="Stamp _meta.kind in out-metrics, e.g. held_out")):
+               metrics_kind: str = typer.Option("", help="Stamp _meta.kind in out-metrics, e.g. held_out"),
+               dataset: str = typer.Option("nexar", help="nexar | ccd (Car Crash Dataset; scored like Nexar train)")):
     """Score a Nexar run: recall, early recall before alert, lead time, false alarms, compression / AP."""
     from .datasets.nexar import load_nexar
     from .eval.nexar_eval import ClipResult, evaluate_test, evaluate_train
 
-    clips = {c.clip_id: c for c in load_nexar(root, split)}
+    if dataset == "ccd":
+        from .datasets.ccd import load_ccd
+
+        clips, split = {c.clip_id: c for c in load_ccd(root)}, "train"
+    elif dataset == "nexar":
+        clips = {c.clip_id: c for c in load_nexar(root, split)}
+    else:
+        raise typer.BadParameter("dataset must be nexar or ccd")
     results = []
     for f in sorted((run / "clips").glob("*.json")):
         rec, samples, windows = _load_clip(f)
@@ -1137,7 +1249,8 @@ def nexar_eval(run: Path = typer.Option(..., help="Folder written by `sotif-mine
 
         if split == "train":
             metrics["ci"] = bootstrap_train(results, ("recall", "early_recall_before_alert", "median_lead_time_s",
-                                                      "negative_windows_per_minute", "compression"), n=bootstrap)
+                                                      "negative_windows_per_minute", "compression", "step_auc"),
+                                            n=bootstrap)
         else:
             metrics["ci"] = bootstrap_test_ap(results, n=bootstrap)
     (run / "metrics.json").write_text(json.dumps(metrics, indent=2))
