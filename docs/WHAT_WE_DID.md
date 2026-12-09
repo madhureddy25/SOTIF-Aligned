@@ -383,6 +383,40 @@ This is the part that makes the results credible — we did not paper over anyth
     braking share (~0.2/min) could not be detected here either way; the AUC, the more sensitive measure, also showed
     none. Both options stay in the code, off by default (`--hard-negatives`, catalog cue).
 
+23. **A native-video VLM judge fails: zero-shot small models call almost every clip "normal".** #22 left one lever
+    for the false alarms: a second-stage look at flagged windows with information the track features lack. Tested
+    first where the answer is known - the 236 blind review clips (233 with human verdicts, #20) - with a small
+    Qwen3-VL that watches each whole clip as video (4 frames/s, up to 32, long side 448 px; transformers on the
+    laptop GPU; same blind, telemetry-free verdict prompt as the old judge). Rules set before the run: worth a
+    second stage only if it keeps >= 90% of near-misses AND removes >= 30% of flagged false alarms; a better judge
+    only if its close-call kappa with the human beats the old still-frame judge's.
+
+    | rater | near-misses called close call | flagged false alarms called normal / hard brake | kappa vs human (close call) |
+    |---|---|---|---|
+    | human (reference) | 0.96 [0.87, 0.99] | 0.98 | - |
+    | old judge: Qwen3-VL-8B, 10 stills (Ollama) | 0.08 [0.03, 0.19] | 0.99 | 0.12 |
+    | video judge: Qwen3-VL-2B, bf16 | **0.02** [0.00, 0.10] | 0.99 | **0.01** |
+    | video judge: Qwen3-VL-4B, 4-bit | **0.00** [0.00, 0.07] | 1.00 | **0.00** |
+
+    Both rules fail. As a filter, each video judge would keep 2% and 0% of the real near-misses: it "removes" the
+    false alarms only because it removes everything. The 4B model answered "normal" for all 236 clips. Mechanics
+    were fine (valid JSON first try 0.992 and 0.979, no failures, 24.5 and 28.7 s per clip), so this is the
+    models' judgement, not a broken pipeline.
+
+    Readings: (1) motion in the input did not rescue small zero-shot models - they did worse than the larger 8B
+    model on stills, so at this size model capacity matters more than seeing video; (2) all three VLMs share the
+    same failure: a strong prior that dashcam driving is normal, so the rare, brief conflict is under-called - the
+    opposite of the Stage-1 model, which over-calls; (3) this matches the related work (docs/RELATED_WORK.md): the
+    VLM results on Nexar come from models fine-tuned on Nexar labels, not from zero-shot use. A zero-shot VLM
+    verdict is not a usable second stage here; the human review remains the only reliable check of flagged
+    windows.
+
+    Limits: one prompt, one frame rate and 448 px frames (distant road users are small); the 4B ran in 4-bit. The
+    verdict alone cannot tell "does not see the conflict" from "sees it but under-calls it" - the free-text reasons
+    in the CSVs were not read here, and the models' probability of "close_call" (a ranking, judged by AUC rather
+    than a forced verdict) was not measured. Fine-tuning on the 1,300 labelled training clips is the larger
+    option. The judge stays in the code (`review-judge --video-model`, `scripts/video_judge.ps1`), off by default.
+
 Each fix is a separate commit with the evidence in its message.
 
 ---
@@ -406,8 +440,9 @@ Each fix is a separate commit with the evidence in its message.
   needs labels the rules do not read — human review or CARLA counterfactuals.
 - **Lane-relative cues (Phase B):** lane position needs pixels the perception cache does not keep; a
   decode-only pass (no detector) would add it. Worth it only if the confound check leaves headroom.
-- **False alarms (~2.3/min):** the two feature/training fixes failed (#22); the remaining lever is a
-  second-stage video look at flagged windows.
+- **False alarms (~2.3/min):** the two feature/training fixes failed (#22), and a zero-shot video VLM as a second
+  stage failed too (#23: it calls nearly everything normal). Open: a VLM's close-call probability as a ranking
+  score, or a VLM fine-tuned on the training clips.
 - **Real-time / on-vehicle:** out of scope; this is an offline analysis and triage tool.
 - **Perception-failure causes** aren't independently validated (needs CARLA counterfactuals or human review).
 
