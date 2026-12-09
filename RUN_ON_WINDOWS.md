@@ -292,6 +292,30 @@ Decision rules (set before reviewing): near-miss controls recognised < 70 % -> t
 flagged vs unflagged close-call rates (Fisher test) -> does the model find real close calls above the base rate;
 "adjacent lane" in >= 30 % of flagged non-conflicts -> build lane-relative cues (corridor fix first).
 
+## Scale checks: second reviewer, expert SOTIF tag check, second dataset (journal #24)
+One command; steps 1-2 take minutes, step 3 hours (resumable):
+```
+& D:\work\SOTIF-Aligned\scripts\scale_check.ps1          # add -SkipCcd to do only steps 1-2
+```
+1. **Second reviewer:** `review-pack` zips the blind review page and its 236 clips (never the key) to
+   `runs\nexar_heldout_v6_drop\review_pack.zip`. The reviewer unzips it, opens `review\review.html`, exports a CSV.
+   Score it next to yours: `sotif-miner review-score --run runs\nexar_heldout_v6_drop --answers <yours> --answers <theirs>`.
+   Rule (set before): close-call kappa >= 0.6 between the two people -> the human review is reproducible.
+2. **Expert SOTIF tag check:** `expert-sheet` samples 50 diagnosed near-miss events at random and builds a blind page
+   (`runs\expert_check_pack.zip`): the expert tags each clip's triggering condition, kinematic hazard, Euro NCAP 2026
+   scenario and primary road user without seeing the pipeline's tags. Score:
+   `sotif-miner expert-score --answers <expert csv>`. Rule (set before): a tag field is expert-supported if
+   agreement >= 70 % and kappa >= 0.4. Functional insufficiency, causal layer and ISO area are not checkable from the
+   video alone and stay unvalidated.
+3. **Second dataset:** the Car Crash Dataset (CCD; 1,500 YouTube crash clips + 3,000 BDD100K normal clips, 5 s at
+   10 fps). Download its `videos` folder from the Google Drive link on https://github.com/Cogito2012/CarCrashDataset
+   and unzip under `D:\data\ccd`. Then `ccd-check` (counts, onset times), `ccd` (mining, same perception),
+   `rescore --model` with the current Nexar-trained model (no retraining) and `nexar-eval --dataset ccd`.
+   The same measures on the Nexar held-out clips are printed for comparison (step-level AUC is new in nexar-eval).
+   Caveats, stated before the run: CCD clips are 5 s, so the miner's 2 s warm-up and short baselines leave ~3 s
+   scored per clip; crashes (YouTube) and normals (BDD100K) come from different sources, so the pooled AUC partly
+   measures source; recall (crash clips) and false windows/min (normal clips) are each within one source.
+
 ## autoresearch: the Karpathy loop on Stage 1 (unattended)
 An agent edits one file (`src/sotif_miner/mining/experimental.py`), runs one fixed experiment, and keeps or reverts
 the change with git, round after round. The referee `sotif-miner autoresearch-eval` measures (5-fold CV AUC over 3

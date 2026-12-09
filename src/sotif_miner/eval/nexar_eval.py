@@ -96,6 +96,7 @@ def evaluate_train(results: list[ClipResult], tol_s: float = 1.0) -> dict:
         "negative_clip_false_alarm_rate": neg_with_window / max(len(neg), 1),
         "negative_windows_per_minute": neg_windows / neg_minutes if neg_minutes else None,
         "compression": 1.0 - covered / total if total else None,
+        "step_auc": step_auc(results),
         "by_group": {k: {m: float(np.mean(v)) for m, v in d.items()} | {"n": max(len(v) for v in d.values())}
                      for k, d in sorted(per_group.items())},
     }
@@ -132,6 +133,38 @@ def evaluate_test(results: list[ClipResult], anticipation_s: float = 4.0) -> dic
     vals = [v for v in out["by_time_to_accident"].values() if not np.isnan(v)]
     out["mean_ap_over_horizons"] = float(np.mean(vals)) if vals else None
     return out
+
+
+def fast_auc(pos: np.ndarray, neg: np.ndarray) -> float:
+    """Mann-Whitney AUC with average ranks for ties, O(n log n)."""
+    if len(pos) == 0 or len(neg) == 0:
+        return float("nan")
+    allv = np.concatenate([pos, neg])
+    _, inv, counts = np.unique(allv, return_inverse=True, return_counts=True)
+    upper = np.cumsum(counts)
+    avg_rank = upper - (counts - 1) / 2.0                    # average 1-based rank of each distinct value
+    r = avg_rank[inv]
+    return float((r[: len(pos)].sum() - len(pos) * (len(pos) + 1) / 2) / (len(pos) * len(neg)))
+
+
+def step_auc(results: list) -> float | None:
+    """Step-level AUC of the stored score (`combined`), labelled as in training (`learned.step_labels`): event-band
+    steps of positive clips vs. ordinary-driving steps of all clips; warm-up and margins excluded."""
+    from ..mining.learned import step_labels
+
+    pos, neg = [], []
+    for r in results:
+        if not r.samples:
+            continue
+        ev = r.clip.event_in_clip_s() if r.clip.positive else None
+        y = step_labels([{"t": s.t} for s in r.samples], r.clip.positive, ev, r.clip.alert_in_clip_s())
+        sc = np.array([s.combined for s in r.samples])
+        pos.append(sc[y == 1])
+        neg.append(sc[y == 0])
+    if not pos:
+        return None
+    a = fast_auc(np.concatenate(pos), np.concatenate(neg))
+    return None if np.isnan(a) else a
 
 
 def _auc(pos: np.ndarray, neg: np.ndarray) -> float:
