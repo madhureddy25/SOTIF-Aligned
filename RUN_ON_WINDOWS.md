@@ -300,6 +300,8 @@ One command; steps 1-2 take minutes, step 3 hours (resumable):
 1. **Second reviewer:** `review-pack` zips the blind review page and its 236 clips (never the key) to
    `runs\nexar_heldout_v6_drop\review_pack.zip`. The reviewer unzips it, opens `review\review.html`, exports a CSV.
    Score it next to yours: `sotif-miner review-score --run runs\nexar_heldout_v6_drop --answers <yours> --answers <theirs>`.
+   Until a second person answers, `review-score` also prints each rater against the dataset's own labels (Nexar's
+   annotators, close call vs not): an independent second rater that needs nobody new.
    Rule (set before): close-call kappa >= 0.6 between the two people -> the human review is reproducible.
 2. **Expert SOTIF tag check:** `expert-sheet` samples 50 diagnosed near-miss events at random and builds a blind page
    (`runs\expert_check_pack.zip`): the expert tags each clip's triggering condition, kinematic hazard, Euro NCAP 2026

@@ -330,6 +330,22 @@ def score_review(answer_csvs: list[Path], key_json: Path) -> dict:
                 "n": len(common), "kappa_4class": cohen_kappa(va, vb),
                 "kappa_close_call": cohen_kappa([x == "close_call" for x in va], [x == "close_call" for x in vb]),
                 "raw_agreement": sum(x == y for x, y in zip(va, vb, strict=True)) / len(common) if common else None}
+    # Nexar's own annotators as an independent second rater: their clip label decides the arm (near_miss = a
+    # labelled collision/near-miss clip; both normal arms = labelled negative). Close call vs not only - the
+    # dataset has no hard-brake or can't-tell class. cant_tell answers are left out.
+    out["vs_dataset_labels"] = {}
+    for name, ans in raters.items():
+        common = sorted(i for i in ans if i in key and ans[i]["verdict"] != "cant_tell")
+        rater = [ans[i]["verdict"] == "close_call" for i in common]
+        label = [key[i]["kind"] == "near_miss" for i in common]
+        agree = sum(x == y for x, y in zip(rater, label, strict=True))
+        p, lo, hi = wilson(agree, len(common))
+        out["vs_dataset_labels"][name] = {
+            "n": len(common), "kappa_close_call": cohen_kappa(rater, label), "raw_agreement": p, "ci95": [lo, hi],
+            "labelled_positive_called_close_call": sum(x and y for x, y in zip(rater, label, strict=True)),
+            "labelled_positive": sum(label),
+            "labelled_negative_called_close_call": sum(x and not y for x, y in zip(rater, label, strict=True)),
+            "labelled_negative": len(label) - sum(label)}
     return out
 
 
