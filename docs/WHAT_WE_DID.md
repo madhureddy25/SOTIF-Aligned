@@ -417,6 +417,63 @@ This is the part that makes the results credible — we did not paper over anyth
     than a forced verdict) was not measured. Fine-tuning on the 1,300 labelled training clips is the larger
     option. The judge stays in the code (`review-judge --video-model`, `scripts/video_judge.ps1`), off by default.
 
+24. **Scale check: the Nexar-trained model does not transfer to a second dataset as tested.** Weakness #4 was
+    scale: one dataset, one reviewer, rule-based SOTIF tags. Three parts, one script (`scripts/scale_check.ps1`):
+    (a) the blind review page is packed for a second reviewer (`review_pack.zip`, no answer key inside);
+    (b) 50 mined events are cut into a blind page for a safety expert, who tags what is visible (triggering
+    condition, kinematic hazard, closest Euro NCAP scenario, main road user); (c) the Car Crash Dataset (CCD:
+    1,500 crash clips from YouTube, 3,000 normal clips from BDD100K; 5 s at 10 fps; accident onset median 3.6 s,
+    10-90% 3.0-4.6 s, all after the miner's 2 s warm-up) is mined and scored by the Nexar v8 model with no
+    retraining. Parts (a) and (b) wait for the people; this entry is part (c).
+
+    | measure | Nexar held-out (200 clips) | CCD, Nexar v8 model | CCD, rule score only |
+    |---|---|---|---|
+    | step AUC (event band vs everything else) | **0.93** [0.91, 0.95] | **0.60** [0.59, 0.62] | 0.66 |
+    | crash / near-miss clips with a window on the event | 0.93 [0.88, 0.98] | 0.43 [0.40, 0.45] | 0.91 |
+    | normal clips with any window | 0.81 | 0.40 | 0.67 |
+    | false windows per minute of normal driving | 2.3 [2.0, 2.7] | 4.9 [4.7, 5.1] | 8.0 |
+
+    Reading: the learned model loses most of its ranking power on CCD (step AUC 0.93 -> 0.60), and at clip level
+    it barely separates the two groups - it flags 43% of crash clips and 40% of normal clips. It is also worse
+    than the hand-written rule score it was trained to improve on (0.60 vs 0.66 step AUC), so what it learned on
+    Nexar is partly specific to Nexar. As run, this test does not support a claim that the miner generalises.
+
+    Why, and what this test cannot separate:
+    - **Clip length, the likely main cause.** The features compare each moment with a 10 s baseline of the same
+      clip; on 5 s clips with a 2 s warm-up the baseline is under 3 s of history and only about 7 steps per clip
+      are scored. The model sees feature values it never saw on the 40 s Nexar clips. This shift alone could
+      explain the drop, so the result says "does not transfer to 5 s clips", not "does not transfer to new
+      footage".
+    - **Source confound.** Crash clips are YouTube uploads, normal clips are BDD100K fleet video (different
+      cameras, resolution, compression). Pooled AUC partly measures the source; recall within crash clips and
+      false windows within normal clips each stay inside one source.
+    - **Clip-level numbers are loose.** Windows are padded to at least 4 s, so on a 5 s clip any window almost
+      covers the event: recall here is close to "the clip got a window", and lead time is meaningless (the
+      padding reaches the clip start). Step AUC is the measure to trust.
+    - **Many CCD crashes do not involve the camera car** (699 of 1,500), and the miner reads ego-centred
+      kinematics. The split confirms it (Nexar v8 model, share of clips flagged, Wilson 95% CI):
+
+      | group | n | flagged |
+      |---|---|---|
+      | crash, camera car involved | 801 | 0.52 [0.48, 0.55] |
+      | crash, other vehicles only | 699 | **0.32** [0.29, 0.36] |
+      | normal driving (BDD100K) | 3,000 | 0.40 [0.39, 0.42] |
+      | crash, day / night | 1,325 / 175 | 0.42 [0.40, 0.45] / 0.46 [0.39, 0.53] |
+      | crash, clear / rain / snow | 1,141 / 124 / 235 | 0.40 [0.37, 0.43] / 0.44 [0.35, 0.52] / 0.54 [0.48, 0.60] |
+
+      Crashes the camera car is in are flagged clearly more often than normal driving (0.52 vs 0.40); crashes
+      between other vehicles are flagged *less* often than normal driving (0.32). So the little signal that
+      transfers is in ego-involved conflicts, which is what the features were built for; other-vehicle crashes
+      are outside what this miner sees. Night does not hurt. Snow crashes are flagged more, but the normal clips
+      have no weather label, so it is unknown whether snow raises flags on normal driving too.
+
+    Run note: the first pass slowed from ~3 s to 25-90 s per clip after ~3,250 clips and then stopped; the resume
+    skipped finished clips and ran at ~3 s per clip (likely laptop power or thermal state, not the code).
+
+    Next, if a second dataset is pursued: one whose clips are long enough for the 10 s baseline (>= 20 s, e.g.
+    DoTA or DADA-2000 long cuts), or the same CCD test with the baseline shortened to fit 5 s clips for both the
+    rule score and the model, so the clip-length effect can be measured on its own.
+
 Each fix is a separate commit with the evidence in its message.
 
 ---
@@ -434,8 +491,13 @@ Each fix is a separate commit with the evidence in its message.
 
 - **Phase 4, open controls:** the Nexar re-mine (#18) and the size control (#19) are done. Forgetting on
   general scenes (COCO val2017) is not measured.
-- **Second reviewer:** the human review (#20) has one reviewer; a second person on the same page would give
-  inter-rater agreement.
+- **Second reviewer:** the human review (#20) has one reviewer; the page is packed for a second person (#24),
+  whose answers are not in yet. Rule set in advance: close-call kappa >= 0.6 means the review is reproducible.
+- **Expert check of the SOTIF tags:** the blind 50-event page is built (#24); no expert answers yet. Rule set in
+  advance: a tag type is supported if agreement >= 70% and kappa >= 0.4.
+- **Second dataset:** on CCD (5 s clips) the Nexar model drops to step AUC 0.60 (#24). Not yet separated: clip
+  length vs new footage. Ego-involved crashes are flagged 0.52 vs 0.40 on normal driving; crashes between
+  other vehicles 0.32 (below normal). Needs longer clips or a shortened baseline.
 - **Independent root-cause check:** the taxonomy groups *why windows fired* (#12, #13); validating causes
   needs labels the rules do not read — human review or CARLA counterfactuals.
 - **Lane-relative cues (Phase B):** lane position needs pixels the perception cache does not keep; a
