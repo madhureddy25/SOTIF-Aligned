@@ -135,16 +135,20 @@ def design_matrix(feats: list[dict], cfg: dict, offsets: list[int], names: list[
 
 def step_labels(feats: list[dict], positive: bool, event_s: float | None, alert_s: float | None,
                 pre_s: float = 1.5, post_s: float = 0.5, warmup_s: float = 2.0, margin_s: float = 2.5) -> np.ndarray:
-    """1 = event band, 0 = ordinary driving, -1 = excluded (warm-up or ambiguous margin)."""
+    """1 = event band, 0 = ordinary driving, -1 = excluded (warm-up or ambiguous margin).
+
+    The warm-up always wins, also over the event band: inside it the z-scores are missing, so the model cannot be
+    trained or judged there. (Until journal #27 the band won; on 5 s clips, whose events start ~3 s in, warm-up
+    steps then appeared only as positives and the 5 s models learned "start of clip = event".)"""
     t = np.array([f["t"] for f in feats])
     y = np.zeros(len(t), dtype=int)
-    y[t < warmup_s] = -1
     if positive and event_s is not None:
         al = alert_s if alert_s is not None else event_s
         lo, hi = al - pre_s, event_s + post_s
         y[(t >= lo - margin_s) & (t < lo)] = -1
         y[(t > hi) & (t <= hi + margin_s)] = -1
         y[(t >= lo) & (t <= hi)] = 1
+    y[t < warmup_s - 1e-9] = -1
     return y
 
 

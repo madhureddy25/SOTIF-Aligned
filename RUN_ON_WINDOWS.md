@@ -367,6 +367,25 @@ Rules, set before the run:
   after 10 s;
 - W3: the mask is kept if, on the held-out clips, v8's false windows/min drop and recall drops by <= 0.02.
 
+## Label check: the 5 s models with clean warm-up labels (journal #28)
+
+The training labels let the event band override the warm-up (#27); fixed. This re-measures the step AUCs with
+the fixed labels, re-trains the 5 s models and scores them on Nexar and the Car Crash Dataset (about 30-45 min,
+resumable; needs context_check.ps1 and warmup_check.ps1 to have run):
+
+```powershell
+cd D:\work\sotif-miner
+conda activate sotif
+Set-ExecutionPolicy -Scope Process Bypass
+& D:\work\SOTIF-Aligned\scripts\label_check.ps1
+```
+
+Rules, set before the run:
+- L1: v8's dip on 10-20 s cuts is a labelling effect (steps before a Nexar event counted as normal driving) if
+  its AUC against negative clips only is >= 0.85 on the 20 s and 10 s cuts;
+- L2: a 5 s model is the better choice for new footage if it beats v8 on CCD by >= 0.05 step AUC while staying
+  within 0.02 of v8 on full Nexar clips.
+
 ## autoresearch: the Karpathy loop on Stage 1 (unattended)
 An agent edits one file (`src/sotif_miner/mining/experimental.py`), runs one fixed experiment, and keeps or reverts
 the change with git, round after round. The referee `sotif-miner autoresearch-eval` measures (5-fold CV AUC over 3

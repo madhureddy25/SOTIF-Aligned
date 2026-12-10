@@ -129,3 +129,35 @@ def test_onset_profile_counts_false_windows_per_bin():
     assert [b["windows"] for b in p] == [1, 1, 1]
     assert abs(p[0]["minutes"] - 4 / 60) < 1e-9 and abs(p[2]["minutes"] - 60 / 60) < 1e-9
     assert p[0]["clips_with_window"] == 1 and p[2]["to_s"] is None
+
+
+def test_warm_up_wins_over_the_event_band():
+    """On a 5 s clip with the event at 3 s the band starts at 1.5 s; those warm-up steps are not positives."""
+    from sotif_miner.mining.learned import step_labels
+
+    t = np.arange(0, 5.0, 0.5)
+    y = step_labels([{"t": x} for x in t], True, 3.0, None)
+    assert (y[t < 2.0] == -1).all() and (y[(t >= 2.0) & (t <= 3.5)] == 1).all()
+
+
+def test_auc_against_negative_clips_only_ignores_pre_event_steps():
+    from sotif_miner.eval.nexar_eval import ClipResult, step_auc
+    from sotif_miner.schemas import SignalSample
+
+    class C:
+        def __init__(self, pos):
+            self.positive = pos
+
+        def event_in_clip_s(self):
+            return 18.0 if self.positive else None
+
+        def alert_in_clip_s(self):
+            return None
+
+    def samples(score_of):
+        return [SignalSample(t=t, frame=int(t * 10), combined=score_of(t), uncertainty=0, continuity=0,
+                             optical_density=0, rarity=0) for t in np.arange(0, 20, 0.5)]
+
+    pos = ClipResult(C(True), samples(lambda t: 0.9 if t >= 8 else 0.1), [], 20.0)   # hazard builds from 8 s
+    neg = ClipResult(C(False), samples(lambda t: 0.1), [], 20.0)
+    assert step_auc([pos, neg]) <= 0.9 and step_auc([pos, neg], negative_clips_only=True) == 1.0

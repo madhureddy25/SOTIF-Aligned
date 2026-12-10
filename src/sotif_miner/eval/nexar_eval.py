@@ -104,6 +104,7 @@ def evaluate_train(results: list[ClipResult], tol_s: float = 1.0, group_auc: boo
         "negative_windows_per_minute": neg_windows / neg_minutes if neg_minutes else None,
         "compression": 1.0 - covered / total if total else None,
         "step_auc": step_auc(results),
+        "step_auc_negative_clips": step_auc(results, negative_clips_only=True),
         "by_group": by_group,
     }
 
@@ -153,9 +154,11 @@ def fast_auc(pos: np.ndarray, neg: np.ndarray) -> float:
     return float((r[: len(pos)].sum() - len(pos) * (len(pos) + 1) / 2) / (len(pos) * len(neg)))
 
 
-def step_auc(results: list) -> float | None:
+def step_auc(results: list, negative_clips_only: bool = False) -> float | None:
     """Step-level AUC of the stored score (`combined`), labelled as in training (`learned.step_labels`): event-band
-    steps of positive clips vs. ordinary-driving steps of all clips; warm-up and margins excluded."""
+    steps of positive clips vs. ordinary-driving steps of all clips (or, with `negative_clips_only`, of negative
+    clips only - then steps before the event of a positive clip, where a hazard may already be building, are not
+    counted as ordinary driving); warm-up and margins excluded."""
     from ..mining.learned import step_labels
 
     pos, neg = [], []
@@ -166,7 +169,8 @@ def step_auc(results: list) -> float | None:
         y = step_labels([{"t": s.t} for s in r.samples], r.clip.positive, ev, r.clip.alert_in_clip_s())
         sc = np.array([s.combined for s in r.samples])
         pos.append(sc[y == 1])
-        neg.append(sc[y == 0])
+        if not (negative_clips_only and r.clip.positive):
+            neg.append(sc[y == 0])
     if not pos:
         return None
     a = fast_auc(np.concatenate(pos), np.concatenate(neg))
