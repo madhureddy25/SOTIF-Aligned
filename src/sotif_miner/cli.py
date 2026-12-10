@@ -655,6 +655,109 @@ def cards_report(run: Path = typer.Option(..., help="Run folder with evidence/*/
         typer.echo(f"    card: {d['draft']['summary'][:160]}")
 
 
+def _clip_for(rec: dict, clips: dict):
+    """The labelled clip for a stored record; a record cut by `crop` gets its times shifted to the cut."""
+    c = clips.get(rec["clip_id"])
+    if c is None or "crop_t0" not in rec:
+        return c
+    from .datasets.crop import CroppedClip
+
+    return CroppedClip(c, rec["crop_t0"], rec["duration_s"], rec.get("event_s"), rec.get("alert_s"))
+
+
+@app.command("crop")
+def crop_cmd(perception: Path = typer.Option(..., help="Run folder with perception/*.json.gz (e.g. runs\\nexar_heldout)"),
+             root: Path = typer.Option(..., help="Nexar dataset root (labels)"),
+             out: Path = typer.Option(..., help="New run folder for the cut clips"),
+             length: float = typer.Option(5.0, help="Cut length in seconds; 0 = keep the whole clip"),
+             alert: bool = typer.Option(True, "--alert/--no-alert", help="Keep Nexar's alert time (training) or drop "
+                                        "it so the event band matches a dataset without one (Car Crash Dataset)"),
+             exclude: list[Path] = typer.Option([], help="Run folder(s) whose clips must not be used (held-out guard)"),
+             config: Path | None = typer.Option(None, help="Override YAML"),
+             seed: int = typer.Option(0, help="Seed for where each cut falls"),
+             workers: int = typer.Option(0, help="Parallel processes (0 = all CPU cores, 1 = sequential)")):
+    """Cut cached clips to a shorter length and re-score them: measures how much context the miner needs."""
+    from .datasets.nexar import load_nexar
+
+    cfg = load_config(config)
+    banned = set()
+    for r in exclude:
+        banned |= {f.stem for f in (r / "clips").glob("*.json")}
+        banned |= {f.name[: -len(".json.gz")] for f in (r / "perception").glob("*.json.gz")}
+    labels = {c.clip_id: c for c in load_nexar(root, "train", require_video=False)}
+    jobs, skipped, unlabelled = [], 0, 0
+    for g in sorted((perception / "perception").glob("*.json.gz")):
+        cid = g.name[: -len(".json.gz")]
+        if cid in banned:
+            skipped += 1
+            continue
+        c = labels.get(cid)
+        if c is None:
+            unlabelled += 1
+            continue
+        jobs.append((str(g), str(out), cfg, length, alert, seed, c.positive, c.event_in_clip_s(),
+                     c.alert_in_clip_s() if alert else None))
+    if not jobs:
+        raise typer.BadParameter(f"no labelled clips under {perception / 'perception'}")
+    typer.echo(f"{len(jobs)} clips to cut to {length or 'full'} s"
+               f"{f'; {skipped} excluded (in an --exclude run)' if skipped else ''}"
+               f"{f'; {unlabelled} without a Nexar train label skipped' if unlabelled else ''}")
+    if workers == 1:
+        results = map(_crop_clip, jobs)
+    else:
+        import multiprocessing as mp
+
+        pool = mp.get_context("spawn").Pool(workers or None)
+        results = pool.imap_unordered(_crop_clip, jobs, chunksize=4)
+    n = nw = 0
+    for k in results:
+        n += 1
+        nw += k
+        if n % 200 == 0 or n == len(jobs):
+            typer.echo(f"  {n}/{len(jobs)} clips")
+    if workers != 1:
+        pool.close()
+        pool.join()
+    (out / "crop.json").write_text(json.dumps({"perception": str(perception), "length_s": length, "alert": alert,
+                                               "seed": seed, "clips": n, "excluded": skipped,
+                                               "exclude": [str(e) for e in exclude]}, indent=2))
+    typer.echo(f"Cut {n} clips -> {nw} rule-based windows in {out.resolve()}")
+
+
+def _crop_clip(args) -> int:
+    """Worker: cut one cached clip, recompute features and rule windows, store shifted labels."""
+    import zlib
+
+    import numpy as np
+
+    from .datasets.crop import choose_window, crop_log
+    from .mining.runner import load_log
+    from .mining.scorer import compute_features, rescore
+
+    g, out, cfg, length, alert, seed, positive, event, al = args
+    g, out = Path(g), Path(out)
+    clip_id = g.name[: -len(".json.gz")]
+    log = load_log(g)
+    if not log.frames:
+        return 0
+    dur = log.frames[-1].t + 1 / log.fps
+    rng = np.random.default_rng(zlib.crc32(clip_id.encode()) ^ seed)
+    t0, t1 = choose_window(dur, length, event if positive else None, rng)
+    cut, start = crop_log(log, t0, t1, cfg["mining"]["step_s"])
+    feats, impl = compute_features(cut, cfg)
+    last = cut.frames[-1].frame if cut.frames else 0
+    samples, windows = rescore(feats, impl, cfg, cut.fps, last, clip_id)
+    cdur = (cut.frames[-1].t + 1 / cut.fps) if cut.frames else 0.0
+
+    def shift(x):
+        return None if x is None else round(x - start, 4)
+
+    extra = {"positive": positive, "event_s": shift(event) if positive else None,
+             "alert_s": shift(al) if positive else None, "crop_t0": round(start, 4), "crop_len": length}
+    _write_clip(out / "clips", clip_id, samples, windows, cdur, cut.fps, extra, feats, impl, last)
+    return len(windows)
+
+
 @app.command("refeature")
 def refeature_cmd(run: Path = typer.Option(..., help="Run folder with perception/*.json.gz"),
                   config: Path | None = typer.Option(None, help="Override YAML"),
@@ -790,7 +893,7 @@ def train_stage1(run: Path = typer.Option(..., help="Nexar run folder with store
             wins = slice_windows(samples, [set(i) for i in r.get("implicated", [])], c2, r["fps"],
                                  r.get("last_frame", 0), r["clip_id"])
             if r["clip_id"] in clips:
-                results.append(ClipResult(clips[r["clip_id"]], samples, wins, r["duration_s"]))
+                results.append(ClipResult(_clip_for(r, clips), samples, wins, r["duration_s"]))
         m = evaluate_train(results)
         rows.append((thr, m))
     typer.echo(f"\n{'thr':>5} {'recall':>7} {'early':>6} {'lead_s':>7} {'neg_FA':>7} {'win/min':>8} {'compress':>9}")
@@ -828,7 +931,7 @@ def train_stage1(run: Path = typer.Option(..., help="Nexar run folder with store
         wins = slice_windows(samples, [set(i) for i in r.get("implicated", [])], c2, r["fps"],
                              r.get("last_frame", 0), r["clip_id"])
         if r["clip_id"] in clips:
-            oof_results.append(ClipResult(clips[r["clip_id"]], samples, wins, r["duration_s"]))
+            oof_results.append(ClipResult(_clip_for(r, clips), samples, wins, r["duration_s"]))
     cv_ci = bootstrap_train(oof_results, ("recall", "early_recall_before_alert", "median_lead_time_s",
                                           "negative_windows_per_minute", "compression"), n=1000)
     cv_ci["_meta"] = {"kind": "cross_validated_out_of_fold", "threshold": best_thr, "folds": folds,
@@ -1246,10 +1349,10 @@ def nexar_eval(run: Path = typer.Option(..., help="Folder written by `sotif-mine
     for f in sorted((run / "clips").glob("*.json")):
         rec, samples, windows = _load_clip(f)
         if rec["clip_id"] in clips:
-            results.append(ClipResult(clips[rec["clip_id"]], samples, windows, rec["duration_s"]))
+            results.append(ClipResult(_clip_for(rec, clips), samples, windows, rec["duration_s"]))
     if not results:
         raise typer.BadParameter(f"no finished clips under {run / 'clips'}")
-    metrics = evaluate_train(results) if split == "train" else evaluate_test(results)
+    metrics = evaluate_train(results, group_auc=True) if split == "train" else evaluate_test(results)
     if bootstrap:
         from .eval.bootstrap import bootstrap_test_ap, bootstrap_train
 
@@ -1268,6 +1371,36 @@ def nexar_eval(run: Path = typer.Option(..., help="Folder written by `sotif-mine
     typer.echo(json.dumps({k: v for k, v in metrics.items() if k != "by_group"}, indent=2, default=str))
     typer.echo(f"Full metrics (incl. weather/light/scene breakdown): {(run / 'metrics.json').resolve()}")
 
+
+
+@app.command("metrics-table")
+def metrics_table(runs: list[str] = typer.Argument(..., help="label=run_folder pairs (each holding metrics.json "
+                                                   "from nexar-eval)"),
+                  out_json: Path | None = typer.Option(None, help="Also write the table as JSON")):
+    """One table across evaluated runs: step AUC with CI, recall, false alarms, and per-scene step AUC."""
+    rows = []
+    for item in runs:
+        label, _, folder = item.partition("=")
+        m = json.loads((Path(folder) / "metrics.json").read_text())
+        ci = (m.get("ci") or {}).get("step_auc", {}).get("ci95")
+        g = m.get("by_group", {})
+        rows.append({"label": label, "step_auc": m.get("step_auc"), "ci95": ci, "recall": m.get("recall"),
+                     "neg_flagged": m.get("negative_clip_false_alarm_rate"),
+                     "win_per_min": m.get("negative_windows_per_minute"),
+                     "auc_ego": g.get("scene=ego_involved", {}).get("step_auc"),
+                     "auc_other": g.get("scene=other_vehicles", {}).get("step_auc")})
+
+    def f(x, w=5, d=2):
+        return f"{x:{w}.{d}f}" if isinstance(x, (int, float)) else " " * (w - 1) + "-"
+
+    w = max(len(r["label"]) for r in rows)
+    typer.echo(f"{'run':<{w}}  step AUC [95% CI]     recall  neg clips flagged  win/min  AUC ego  AUC other")
+    for r in rows:
+        ci = f"[{r['ci95'][0]:.2f}, {r['ci95'][1]:.2f}]" if r["ci95"] else " " * 12
+        typer.echo(f"{r['label']:<{w}}  {f(r['step_auc'])} {ci}  {f(r['recall'])}   {f(r['neg_flagged'])}"
+                   f"              {f(r['win_per_min'])}   {f(r['auc_ego'])}    {f(r['auc_other'])}")
+    if out_json:
+        out_json.write_text(json.dumps(rows, indent=2))
 
 if __name__ == "__main__":
     app()
