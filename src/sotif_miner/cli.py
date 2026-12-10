@@ -1158,6 +1158,12 @@ def review_score(run: Path = typer.Option(..., help="Run folder holding review_k
     for pair, g in s["agreement"].items():
         typer.echo(f"\nagreement {pair}: n={g['n']}, kappa {g['kappa_4class']:.2f} (4-class), "
                    f"{g['kappa_close_call']:.2f} (close call vs not)")
+    typer.echo("\n-- each rater vs the dataset's own labels (Nexar annotators; close call vs not, cant_tell left out)")
+    for name, g in s["vs_dataset_labels"].items():
+        typer.echo(f"  {name}: n={g['n']}, kappa {g['kappa_close_call']:.2f}, agreement {g['raw_agreement']:.3f} "
+                   f"[{g['ci95'][0]:.3f}, {g['ci95'][1]:.3f}]; labelled near-misses called close call "
+                   f"{g['labelled_positive_called_close_call']}/{g['labelled_positive']}, labelled negatives "
+                   f"called close call {g['labelled_negative_called_close_call']}/{g['labelled_negative']}")
     if out_json:
         out_json.write_text(json.dumps(s, indent=2))
 

@@ -107,6 +107,13 @@ def test_judge_and_score_with_agreement(tmp_path):
         alice["arms"]["flagged_normal"]["verdicts"]["normal"]["k"]
     g = s["agreement"]["alice vs vlm:scripted"]
     assert g["n"] == 14 and g["kappa_close_call"] <= 0.0                # judge says "normal" for everything
+    d = s["vs_dataset_labels"]["alice"]                                  # Nexar labels as a second rater
+    assert d["labelled_positive_called_close_call"] == d["labelled_positive"] == 4
+    nf = sum(v["kind"] == "flagged_normal" for v in key.values())
+    assert d["labelled_negative_called_close_call"] == sum(int(i) % 2 for i, v in key.items()
+                                                           if v["kind"] == "flagged_normal")
+    assert d["n"] == 14 and 0.0 < d["kappa_close_call"] < 1.0 and nf > 0
+    assert s["vs_dataset_labels"]["vlm:scripted"]["kappa_close_call"] == 0.0
 
 
 def test_statistics():
