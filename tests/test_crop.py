@@ -98,3 +98,34 @@ def test_full_length_cut_reproduces_the_original_features():
     a, _ = compute_features(log, cfg)
     b, _ = compute_features(cut, cfg)
     assert a == b
+
+
+def test_learned_scores_are_zero_inside_the_warm_up():
+    """The model is never trained on warm-up steps; it must not open windows there (journal #26)."""
+    from sotif_miner.config import load_config
+    from sotif_miner.mining.learned import learned_samples
+    from sotif_miner.mining.scorer import compute_features
+
+    cfg = load_config(None)
+    feats, _ = compute_features(_log(100), cfg)
+    s = learned_samples(feats, np.ones(len(feats)), cfg)
+    assert all(x.combined == 0.0 for x in s if x.t < 2.0) and all(x.combined == 1.0 for x in s if x.t >= 2.0)
+
+
+def test_onset_profile_counts_false_windows_per_bin():
+    from sotif_miner.eval.nexar_eval import ClipResult, onset_profile
+    from sotif_miner.schemas import CandidateWindow
+
+    class Neg:
+        positive = False
+
+    def win(t):
+        return CandidateWindow(clip_id="c", source="c", start_frame=int(t * 10), onset_frame=int(t * 10),
+                               peak_frame=int(t * 10), end_frame=int(t * 10) + 40, fps=10.0, peak_score=0.9,
+                               dominant_signal="continuity", signal_peaks={})
+
+    rs = [ClipResult(Neg(), [], [win(0.5), win(30.0)], 40.0), ClipResult(Neg(), [], [win(5.0)], 40.0)]
+    p = onset_profile(rs, (2.0, 10.0))
+    assert [b["windows"] for b in p] == [1, 1, 1]
+    assert abs(p[0]["minutes"] - 4 / 60) < 1e-9 and abs(p[2]["minutes"] - 60 / 60) < 1e-9
+    assert p[0]["clips_with_window"] == 1 and p[2]["to_s"] is None

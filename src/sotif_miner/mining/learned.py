@@ -290,8 +290,13 @@ def fit(recs: list[dict], cfg: dict, causal: bool = False, threshold: float = 0.
 
 
 def learned_samples(feats: list[dict], probs: np.ndarray, cfg: dict) -> list[SignalSample]:
-    """Rule-based per-signal scores (for explanation) with the learned probability as `combined`."""
+    """Rule-based per-signal scores (for explanation) with the learned probability as `combined`.
+
+    Steps inside the warm-up get 0: training never labels them (`step_labels` -> -1), their z-scores are all
+    missing, so the model's output there is undefined. Without this, a model can open a window at the start of
+    every clip (journal #26: the 5 s models flagged 100% of clips at every threshold)."""
     samples = score_features(feats, cfg)
+    warm = cfg["mining"].get("warmup_s", 2.0)
     for s, p in zip(samples, probs, strict=False):
-        s.combined = float(p)
+        s.combined = float(p) if s.t >= warm - 1e-9 else 0.0
     return samples

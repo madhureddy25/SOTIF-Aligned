@@ -219,3 +219,22 @@ def feature_separability(recs: list[dict], pre_s: float = 1.5, post_s: float = 0
         if len(pe) and len(pn):
             out.append((k, _auc(pe, pn), float(pe.mean()), float(pn.mean())))
     return sorted(out, key=lambda x: -abs(x[1] - 0.5) if not np.isnan(x[1]) else 0)
+
+
+def onset_profile(results: list[ClipResult], edges: tuple[float, ...] = (2.0, 10.0)) -> list[dict]:
+    """Where in the clip the windows on NEGATIVE clips start: windows per minute of video, per time bin.
+
+    A model that fires at clip starts (warm-up, or z-scores whose baseline is still short) shows a much higher
+    rate in the early bins than later; an even rate means false alarms are spread over the drive."""
+    bounds = [0.0, *edges, float("inf")]
+    out = []
+    neg = [r for r in results if not r.clip.positive]
+    for lo, hi in zip(bounds[:-1], bounds[1:], strict=True):
+        minutes = sum(max(0.0, min(hi, r.duration_s) - lo) for r in neg) / 60.0
+        n = sum(lo <= _win_span(w)[2] < hi for r in neg for w in r.windows)
+        clips = sum(any(lo <= _win_span(w)[2] < hi for w in r.windows) for r in neg)
+        out.append({"from_s": lo, "to_s": None if hi == float("inf") else hi, "windows": n,
+                    "minutes": minutes, "per_minute": n / minutes if minutes else None,
+                    "clips_with_window": clips, "clips": len(neg)})
+    return out
+

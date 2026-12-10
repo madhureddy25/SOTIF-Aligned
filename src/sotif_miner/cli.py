@@ -1373,6 +1373,36 @@ def nexar_eval(run: Path = typer.Option(..., help="Folder written by `sotif-mine
 
 
 
+
+@app.command("window-onsets")
+def window_onsets(run: Path = typer.Option(..., help="Scored run folder (clips/*.json)"),
+                  root: Path = typer.Option(..., help="Dataset root (labels)"),
+                  dataset: str = typer.Option("nexar", help="nexar | ccd"),
+                  edges: str = typer.Option("2,10", help="Bin edges in seconds from the clip start")):
+    """Where false windows start on negative clips: windows per minute per time bin (clip-start artefacts)."""
+    from .eval.nexar_eval import ClipResult, onset_profile
+
+    if dataset == "ccd":
+        from .datasets.ccd import load_ccd
+
+        clips = {c.clip_id: c for c in load_ccd(root)}
+    else:
+        from .datasets.nexar import load_nexar
+
+        clips = {c.clip_id: c for c in load_nexar(root, "train", require_video=False)}
+    results = []
+    for f in sorted((run / "clips").glob("*.json")):
+        rec, samples, windows = _load_clip(f)
+        if rec["clip_id"] in clips:
+            results.append(ClipResult(_clip_for(rec, clips), samples, windows, rec["duration_s"]))
+    prof = onset_profile(results, tuple(float(x) for x in edges.split(",")))
+    typer.echo(f"{run}: false windows on negative clips, by where they start")
+    for b in prof:
+        span = f"{b['from_s']:.0f}-{b['to_s']:.0f} s" if b["to_s"] is not None else f">= {b['from_s']:.0f} s"
+        rate = f"{b['per_minute']:.2f}" if b["per_minute"] is not None else "-"
+        typer.echo(f"  {span:>9}: {b['windows']:5d} windows over {b['minutes']:7.1f} min = {rate:>5} per min; "
+                   f"{b['clips_with_window']}/{b['clips']} clips")
+
 @app.command("metrics-table")
 def metrics_table(runs: list[str] = typer.Argument(..., help="label=run_folder pairs (each holding metrics.json "
                                                    "from nexar-eval)"),
@@ -1394,11 +1424,11 @@ def metrics_table(runs: list[str] = typer.Argument(..., help="label=run_folder p
         return f"{x:{w}.{d}f}" if isinstance(x, (int, float)) else " " * (w - 1) + "-"
 
     w = max(len(r["label"]) for r in rows)
-    typer.echo(f"{'run':<{w}}  step AUC [95% CI]     recall  neg clips flagged  win/min  AUC ego  AUC other")
+    typer.echo(f"{'run':<{w}}  step AUC [95% CI]         recall  neg clips flagged  win/min  AUC ego  AUC other")
     for r in rows:
-        ci = f"[{r['ci95'][0]:.2f}, {r['ci95'][1]:.2f}]" if r["ci95"] else " " * 12
-        typer.echo(f"{r['label']:<{w}}  {f(r['step_auc'])} {ci}  {f(r['recall'])}   {f(r['neg_flagged'])}"
-                   f"              {f(r['win_per_min'])}   {f(r['auc_ego'])}    {f(r['auc_other'])}")
+        ci = f"[{r['ci95'][0]:.3f}, {r['ci95'][1]:.3f}]" if r["ci95"] else " " * 14
+        typer.echo(f"{r['label']:<{w}}  {f(r['step_auc'], 5, 3)} {ci}  {f(r['recall'])}   {f(r['neg_flagged'])}"
+                   f"              {f(r['win_per_min'])}   {f(r['auc_ego'], 5, 3)}    {f(r['auc_other'], 5, 3)}")
     if out_json:
         out_json.write_text(json.dumps(rows, indent=2))
 
