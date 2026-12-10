@@ -474,6 +474,29 @@ This is the part that makes the results credible — we did not paper over anyth
     DoTA or DADA-2000 long cuts), or the same CCD test with the baseline shortened to fit 5 s clips for both the
     rule score and the model, so the clip-length effect can be measured on its own.
 
+25. **The human review agrees with an independent labelling: kappa 0.96 against Nexar's own annotators.** #20
+    rests on one reviewer, and no second person was available. But every review item already carries a second,
+    independent human judgement: the Nexar annotators' clip label (collision/near-miss vs nothing), which decided
+    the item's arm and which the reviewer never saw. `review-score` now scores each rater against those labels,
+    close call vs not (the dataset has no hard-brake or can't-tell class; can't-tell answers are left out). Rule
+    set before scoring, the same as for a second reviewer: kappa >= 0.6 means the review is reproducible.
+
+    | | Nexar label: near-miss | Nexar label: negative |
+    |---|---|---|
+    | reviewer: close call | 48 | 1 |
+    | reviewer: not a close call | 2 (both called hard brake) | 180 |
+
+    n = 231, raw agreement 0.987 [0.963, 0.996], **kappa 0.96**: passes. Of the three disagreements, two are
+    labelled near-misses the reviewer called a hard brake (a judgement call between neighbouring classes, not a
+    missed event) and one is a flagged negative the reviewer called a close call. So #20's main result - the
+    flagged windows on negative clips are real false alarms, not hidden close calls - comes from a reviewer whose
+    close-call judgement matches an independent labelling almost exactly.
+
+    Limits: this checks only the close-call question. The hard-brake vs normal split and the cause tags (#20's
+    "why did it fire" counts) have no independent reference and stay single-rater. The Nexar label is per clip,
+    while the reviewer saw a cut window; for near-miss clips the cut contains the labelled event. A second person
+    on the same page (`review_pack.zip`, #24) would still check those parts.
+
 Each fix is a separate commit with the evidence in its message.
 
 ---
@@ -491,8 +514,8 @@ Each fix is a separate commit with the evidence in its message.
 
 - **Phase 4, open controls:** the Nexar re-mine (#18) and the size control (#19) are done. Forgetting on
   general scenes (COCO val2017) is not measured.
-- **Second reviewer:** the human review (#20) has one reviewer; the page is packed for a second person (#24),
-  whose answers are not in yet. Rule set in advance: close-call kappa >= 0.6 means the review is reproducible.
+- **Second reviewer:** the close-call verdicts agree with Nexar's own annotators at kappa 0.96 (#25). The
+  hard-brake/normal split and the cause tags are still single-rater; the page is packed for a second person (#24).
 - **Expert check of the SOTIF tags:** the blind 50-event page is built (#24); no expert answers yet. Rule set in
   advance: a tag type is supported if agreement >= 70% and kappa >= 0.4.
 - **Second dataset:** on CCD (5 s clips) the Nexar model drops to step AUC 0.60 (#24). Not yet separated: clip
