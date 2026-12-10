@@ -450,9 +450,22 @@ This is the part that makes the results credible — we did not paper over anyth
     - **Clip-level numbers are loose.** Windows are padded to at least 4 s, so on a 5 s clip any window almost
       covers the event: recall here is close to "the clip got a window", and lead time is meaningless (the
       padding reaches the clip start). Step AUC is the measure to trust.
-    - **Many CCD crashes do not involve the camera car** (699 of 1,500). The miner reads ego-centred
-      kinematics, so those are expected to be harder; the per-scene, light and weather recall is in
-      `runs/ccd_v8/metrics.json` (`by_group`).
+    - **Many CCD crashes do not involve the camera car** (699 of 1,500), and the miner reads ego-centred
+      kinematics. The split confirms it (Nexar v8 model, share of clips flagged, Wilson 95% CI):
+
+      | group | n | flagged |
+      |---|---|---|
+      | crash, camera car involved | 801 | 0.52 [0.48, 0.55] |
+      | crash, other vehicles only | 699 | **0.32** [0.29, 0.36] |
+      | normal driving (BDD100K) | 3,000 | 0.40 [0.39, 0.42] |
+      | crash, day / night | 1,325 / 175 | 0.42 [0.40, 0.45] / 0.46 [0.39, 0.53] |
+      | crash, clear / rain / snow | 1,141 / 124 / 235 | 0.40 [0.37, 0.43] / 0.44 [0.35, 0.52] / 0.54 [0.48, 0.60] |
+
+      Crashes the camera car is in are flagged clearly more often than normal driving (0.52 vs 0.40); crashes
+      between other vehicles are flagged *less* often than normal driving (0.32). So the little signal that
+      transfers is in ego-involved conflicts, which is what the features were built for; other-vehicle crashes
+      are outside what this miner sees. Night does not hurt. Snow crashes are flagged more, but the normal clips
+      have no weather label, so it is unknown whether snow raises flags on normal driving too.
 
     Run note: the first pass slowed from ~3 s to 25-90 s per clip after ~3,250 clips and then stopped; the resume
     skipped finished clips and ran at ~3 s per clip (likely laptop power or thermal state, not the code).
@@ -483,7 +496,8 @@ Each fix is a separate commit with the evidence in its message.
 - **Expert check of the SOTIF tags:** the blind 50-event page is built (#24); no expert answers yet. Rule set in
   advance: a tag type is supported if agreement >= 70% and kappa >= 0.4.
 - **Second dataset:** on CCD (5 s clips) the Nexar model drops to step AUC 0.60 (#24). Not yet separated: clip
-  length vs new footage. Needs longer clips or a shortened baseline.
+  length vs new footage. Ego-involved crashes are flagged 0.52 vs 0.40 on normal driving; crashes between
+  other vehicles 0.32 (below normal). Needs longer clips or a shortened baseline.
 - **Independent root-cause check:** the taxonomy groups *why windows fired* (#12, #13); validating causes
   needs labels the rules do not read — human review or CARLA counterfactuals.
 - **Lane-relative cues (Phase B):** lane position needs pixels the perception cache does not keep; a
