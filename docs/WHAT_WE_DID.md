@@ -497,6 +497,56 @@ This is the part that makes the results credible — we did not paper over anyth
     while the reviewer saw a cut window; for near-miss clips the cut contains the labelled event. A second person
     on the same page (`review_pack.zip`, #24) would still check those parts.
 
+26. **Context check: the CCD drop is about 40% clip length and 60% new footage; models trained on 5 s cuts
+    work on Nexar but not on other vehicles' crashes.** #24 left three suspects for the drop from step AUC 0.93
+    to 0.60 on the Car Crash Dataset (CCD): its 5 s clips, a model that never saw short context, and new footage.
+    `scripts/context_check.ps1` separates them on cached perception only: the 200 held-out clips are cut to
+    5 / 10 / 20 s / full (`sotif-miner crop`; positive cuts end 0.4-2.0 s after the event, as in CCD; same
+    event band as CCD, i.e. no alert time), and two models are trained on 5 s cuts of the *training* clips
+    (held-out clips excluded by `--exclude`): `s5` (within-clip change + absolute feature levels) and `s5z`
+    (within-clip change only). Rules were set before the run (RUN_ON_WINDOWS.md, "Context check").
+
+    | model | Nexar full | Nexar 20 s | Nexar 10 s | Nexar 5 s | CCD | CCD, camera car in the crash | CCD, other vehicles |
+    |---|---|---|---|---|---|---|---|
+    | rule score | 0.72 | | | 0.69 | 0.66 | 0.72 | 0.59 |
+    | v8 (trained on full clips) | **0.96** | 0.55 | 0.61 | 0.81 | **0.60** | 0.68 | 0.52 |
+    | s5 (5 s cuts, with levels) | 0.95 | | | **0.97** | 0.71 | 0.83 | 0.58 |
+    | s5z (5 s cuts, change only) | 0.94 | | | 0.95 | **0.74** | **0.84** | 0.63 |
+
+    (Step AUC; 95% CIs about +-0.02-0.03 on Nexar, +-0.01 on CCD.)
+
+    - **Sanity: passes.** v8 on full-length "cuts" gives 0.96 (>= 0.90): cutting itself does not corrupt the
+      features (a test also checks that a full-length cut reproduces the original features exactly).
+    - **R1 (clip length is the main cause): fails.** v8 on 5 s Nexar cuts is 0.81, above the 0.75 bar. Clip
+      length explains (0.96 - 0.81) / (0.96 - 0.60) = about 40% of v8's drop.
+    - **R2 (a 5 s model can work): passes.** s5 0.97 and s5z 0.95 on 5 s cuts, and they keep 0.95 / 0.94 on
+      full clips, level with v8: training on short cuts costs almost nothing on long clips.
+    - **R3 (the method transfers once length matches): fails.** With length matched, every model loses about
+      0.2 on CCD: v8 0.81 -> 0.60, s5 0.97 -> 0.71, s5z 0.95 -> 0.74. The gap is consistent across models, so it
+      belongs to the footage, not to one model. Restricted to crashes the camera car is in (closest to what
+      Nexar labels), s5z reaches 0.84: the gap halves to 0.11 but stays above 0.05. Crashes between other
+      vehicles stay near chance (0.52-0.63) for every model.
+    - **R4 (absolute levels are camera-specific): passes, at the boundary.** s5z beats s5 on CCD by 0.03 (CIs
+      do not overlap) while losing 0.02 on Nexar.
+
+    Two unexpected findings:
+    - **v8 is worse on 20 s and 10 s cuts (0.55, 0.61) than on 5 s cuts (0.81).** Not monotonic in length.
+      Hypothesis: the z-scores compare each step with the previous 10 s, so for the first ~10 s of any clip the
+      baseline is short and z-scores are noisy. In a 20 s or 10 s cut most normal steps fall in that start-up
+      stretch while the event band (near the end) has a full baseline; in a 5 s cut both are in it, and in a full
+      clip neither mostly is. v8 never had to rank start-up steps against full-baseline steps. If true, part of
+      the Nexar false alarms may also sit in the first seconds of each clip. Tested next (#27).
+    - **A scoring bug: learned scores were not masked during the 2 s warm-up.** The 5 s models flagged 100% of
+      clips at every threshold (0.05 to 0.9 gave identical recall, false alarms and windows/min) - they opened
+      a window inside the warm-up of every clip, where the model was never trained and its z-scores are all
+      missing. Step AUC excludes the warm-up and is unaffected; the clip-level numbers (recall, clips flagged,
+      windows/min) of s5 / s5z in this run are invalid, and v8's may be inflated too. Fixed: learned scores are
+      0 inside the warm-up (`learned_samples`). #27 re-measures everything with the fix.
+
+    So: the miner's within-clip change features carry most of what transfers; models trained on short cuts are
+    at least as good on Nexar and better on new footage (0.74 vs 0.60); and roughly 0.1-0.2 of step AUC is lost
+    to the new footage even for the crashes the miner is built for.
+
 Each fix is a separate commit with the evidence in its message.
 
 ---
@@ -518,9 +568,9 @@ Each fix is a separate commit with the evidence in its message.
   hard-brake/normal split and the cause tags are still single-rater; the page is packed for a second person (#24).
 - **Expert check of the SOTIF tags:** the blind 50-event page is built (#24); no expert answers yet. Rule set in
   advance: a tag type is supported if agreement >= 70% and kappa >= 0.4.
-- **Second dataset:** on CCD (5 s clips) the Nexar model drops to step AUC 0.60 (#24). Not yet separated: clip
-  length vs new footage. Ego-involved crashes are flagged 0.52 vs 0.40 on normal driving; crashes between
-  other vehicles 0.32 (below normal). Needs longer clips or a shortened baseline.
+- **Second dataset:** on CCD (5 s clips) the Nexar model drops to step AUC 0.60 (#24); about 40% of that is clip
+  length, the rest new footage (#26). A model trained on 5 s cuts reaches 0.74 (0.84 on crashes involving the
+  camera car); crashes between other vehicles stay near chance for every model.
 - **Independent root-cause check:** the taxonomy groups *why windows fired* (#12, #13); validating causes
   needs labels the rules do not read — human review or CARLA counterfactuals.
 - **Lane-relative cues (Phase B):** lane position needs pixels the perception cache does not keep; a

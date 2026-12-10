@@ -347,6 +347,26 @@ Rules, set before the run:
 The last table (`sotif-miner metrics-table`) has every number, with per-scene step AUC for the Car Crash Dataset
 (camera car involved vs other vehicles).
 
+## Warm-up check: do the models fire at clip starts? (journal #27)
+
+Journal #26 found that learned scores were not masked during the 2 s warm-up (fixed now), and that v8 drops on
+10-20 s cuts, perhaps because z-scores are noisy while their 10 s baseline is still short. This measures where
+false windows start, then re-scores everything with the fix (about 30-45 min, resumable; run context_check.ps1
+first):
+
+```powershell
+cd D:\work\sotif-miner
+conda activate sotif
+Set-ExecutionPolicy -Scope Process Bypass
+& D:\work\SOTIF-Aligned\scripts\warmup_check.ps1
+```
+
+Rules, set before the run:
+- W1: warm-up firing is confirmed if >= 90% of s5's false windows on 5 s cuts start in the first 2 s;
+- W2: v8 has a start-up effect if its false-window rate on held-out negatives is >= 2x higher at 2-10 s than
+  after 10 s;
+- W3: the mask is kept if, on the held-out clips, v8's false windows/min drop and recall drops by <= 0.02.
+
 ## autoresearch: the Karpathy loop on Stage 1 (unattended)
 An agent edits one file (`src/sotif_miner/mining/experimental.py`), runs one fixed experiment, and keeps or reverts
 the change with git, round after round. The referee `sotif-miner autoresearch-eval` measures (5-fold CV AUC over 3
