@@ -547,6 +547,37 @@ This is the part that makes the results credible — we did not paper over anyth
     at least as good on Nexar and better on new footage (0.74 vs 0.60); and roughly 0.1-0.2 of step AUC is lost
     to the new footage even for the crashes the miner is built for.
 
+27. **Warm-up check: masking the warm-up cuts v8's false alarms from 2.34 to 1.95 per minute at no cost in
+    recall; the root cause was the training labels.** #26 found that learned scores were never masked during the
+    2 s warm-up. `scripts/warmup_check.ps1` measured where false windows start (`sotif-miner window-onsets`,
+    negative clips only), then re-scored with the mask. Rules set before the run (RUN_ON_WINDOWS.md).
+
+    | false windows on the 100 held-out negative clips | 0-2 s | 2-10 s | 10-20 s | >= 20 s |
+    |---|---|---|---|---|
+    | v8 as reported | **8.10 / min** (27 clips) | 1.88 / min | 3.42 / min | 1.21 / min |
+    | v8 with the mask | 0 | 2.25 / min | 3.36 / min | 1.21 / min |
+    | s5 on 5 s cuts, as in #26 | **30.0 / min (100 of 100 clips)** | 0 | - | - |
+
+    - **W1 (warm-up firing): confirmed.** All of s5's false windows on 5 s cuts start in the first 2 s, one per
+      clip.
+    - **W2 (start-up effect of short z-score baselines): rejected.** v8's rate at 2-10 s (1.88 / min) is not
+      higher than after 10 s (2.03 / min); #26's hypothesis for the 10-20 s dip is wrong. Unexplained: a bump at
+      10-20 s (3.42 / min vs 1.21 after 20 s).
+    - **W3 (keep the mask): passes.** On the 200 held-out clips v8's false windows drop **2.34 -> 1.95 per
+      minute** (-17%), negative clips with a window 0.81 -> 0.76, recall 0.93 -> 0.94, step AUC unchanged at
+      0.930. 27 of the 100 negative clips had a window that opened inside the warm-up. This is the first change
+      that lowers the false-alarm rate on the held-out clips (#22's two attempts did not).
+
+    **Root cause, found while reading the re-scored 5 s numbers:** `step_labels` let the event band override the
+    warm-up. On 40 s Nexar clips events are never in the first 2 s, so v8 was unaffected; but in 5 s cuts (events
+    3.0-4.6 s in, band from 1.5 s) warm-up steps appeared only as positives, and the 5 s models learned "start of
+    clip = event". The same labels also judged warm-up band steps in the step AUC. Fixed: the warm-up now always
+    wins. **Correction to #26:** its 5 s-cut and CCD step AUCs for s5 / s5z (0.97, 0.95, 0.71, 0.74) counted
+    warm-up band steps where those models had learned to fire, so they are inflated; with the mask but the old
+    labels they read 0.917, 0.905, 0.672, 0.702 (deflated: the masked steps still count as positives). v8's
+    numbers move little (5 s cuts 0.81 -> 0.77 masked). #28 re-trains and re-measures with clean labels, and
+    also tests whether the 10-20 s dip comes from steps before a Nexar event being counted as normal driving.
+
 Each fix is a separate commit with the evidence in its message.
 
 ---
@@ -568,15 +599,16 @@ Each fix is a separate commit with the evidence in its message.
   hard-brake/normal split and the cause tags are still single-rater; the page is packed for a second person (#24).
 - **Expert check of the SOTIF tags:** the blind 50-event page is built (#24); no expert answers yet. Rule set in
   advance: a tag type is supported if agreement >= 70% and kappa >= 0.4.
-- **Second dataset:** on CCD (5 s clips) the Nexar model drops to step AUC 0.60 (#24); about 40% of that is clip
-  length, the rest new footage (#26). A model trained on 5 s cuts reaches 0.74 (0.84 on crashes involving the
-  camera car); crashes between other vehicles stay near chance for every model.
+- **Second dataset:** on CCD (5 s clips) the Nexar model drops to step AUC 0.60 (#24); clip length explains part of
+  it, new footage the rest (#26). The 5 s models' numbers in #26 were inflated by a labelling bug (#27) and are
+  being re-measured; crashes between other vehicles stay near chance for every model.
 - **Independent root-cause check:** the taxonomy groups *why windows fired* (#12, #13); validating causes
   needs labels the rules do not read — human review or CARLA counterfactuals.
 - **Lane-relative cues (Phase B):** lane position needs pixels the perception cache does not keep; a
   decode-only pass (no detector) would add it. Worth it only if the confound check leaves headroom.
-- **False alarms (~2.3/min):** the two feature/training fixes failed (#22), and a zero-shot video VLM as a second
-  stage failed too (#23: it calls nearly everything normal). Open: a VLM's close-call probability as a ranking
+- **False alarms (~2.0/min):** masking the warm-up cut them from 2.34 to 1.95 per minute (#27). The two
+  feature/training fixes failed (#22), and a zero-shot video VLM as a second stage failed too (#23: it calls
+  nearly everything normal). Open: a VLM's close-call probability as a ranking
   score, or a VLM fine-tuned on the training clips.
 - **Real-time / on-vehicle:** out of scope; this is an offline analysis and triage tool.
 - **Perception-failure causes** aren't independently validated (needs CARLA counterfactuals or human review).

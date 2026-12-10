@@ -1414,7 +1414,8 @@ def metrics_table(runs: list[str] = typer.Argument(..., help="label=run_folder p
         m = json.loads((Path(folder) / "metrics.json").read_text())
         ci = (m.get("ci") or {}).get("step_auc", {}).get("ci95")
         g = m.get("by_group", {})
-        rows.append({"label": label, "step_auc": m.get("step_auc"), "ci95": ci, "recall": m.get("recall"),
+        rows.append({"label": label, "step_auc": m.get("step_auc"), "ci95": ci,
+                     "auc_neg_clips": m.get("step_auc_negative_clips"), "recall": m.get("recall"),
                      "neg_flagged": m.get("negative_clip_false_alarm_rate"),
                      "win_per_min": m.get("negative_windows_per_minute"),
                      "auc_ego": g.get("scene=ego_involved", {}).get("step_auc"),
@@ -1424,10 +1425,12 @@ def metrics_table(runs: list[str] = typer.Argument(..., help="label=run_folder p
         return f"{x:{w}.{d}f}" if isinstance(x, (int, float)) else " " * (w - 1) + "-"
 
     w = max(len(r["label"]) for r in rows)
-    typer.echo(f"{'run':<{w}}  step AUC [95% CI]         recall  neg clips flagged  win/min  AUC ego  AUC other")
+    typer.echo(f"{'run':<{w}}  step AUC [95% CI]         vs neg clips  recall  neg clips flagged  win/min  "
+               "AUC ego  AUC other")
     for r in rows:
         ci = f"[{r['ci95'][0]:.3f}, {r['ci95'][1]:.3f}]" if r["ci95"] else " " * 14
-        typer.echo(f"{r['label']:<{w}}  {f(r['step_auc'], 5, 3)} {ci}  {f(r['recall'])}   {f(r['neg_flagged'])}"
+        typer.echo(f"{r['label']:<{w}}  {f(r['step_auc'], 5, 3)} {ci}  {f(r['auc_neg_clips'], 5, 3)}"
+                   f"         {f(r['recall'])}   {f(r['neg_flagged'])}"
                    f"              {f(r['win_per_min'])}   {f(r['auc_ego'], 5, 3)}    {f(r['auc_other'], 5, 3)}")
     if out_json:
         out_json.write_text(json.dumps(rows, indent=2))
