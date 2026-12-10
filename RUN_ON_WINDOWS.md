@@ -318,6 +318,35 @@ One command; steps 1-2 take minutes, step 3 hours (resumable):
    scored per clip; crashes (YouTube) and normals (BDD100K) come from different sources, so the pooled AUC partly
    measures source; recall (crash clips) and false windows/min (normal clips) are each within one source.
 
+## Context check: why the Nexar model dropped on the Car Crash Dataset (journal #26)
+
+On the Car Crash Dataset (5 s clips) the Nexar model fell from step AUC 0.93 to 0.60 (#24). Three suspects:
+short clips, a model never trained on short context, and new footage. This separates them using cached
+perception only (no detector re-run, no new data); about 30-60 min, resumable:
+
+```powershell
+cd D:\work\sotif-miner
+conda activate sotif
+Set-ExecutionPolicy -Scope Process Bypass
+& D:\work\SOTIF-Aligned\scripts\context_check.ps1
+```
+
+- **A.** The 200 held-out clips are cut to 5 / 10 / 20 s / full (`sotif-miner crop`; positives end 0.4-2.0 s after
+  the event, as in the Car Crash Dataset) and scored by v8. Same footage, less context.
+- **B.** The training clips are cut to 5 s (held-out clips excluded with `--exclude`) and two models are trained on
+  them: `s5` (feature levels + within-clip change) and `s5z` (within-clip change only).
+- **C.** Both models score the Car Crash Dataset and 5 s Nexar cuts: same length, so the rest is new footage.
+
+Rules, set before the run:
+- sanity: v8 on full-length "cuts" reproduces the held-out step AUC (>= 0.90);
+- R1: clip length is a main cause if v8 on 5 s Nexar cuts falls to <= 0.75;
+- R2: a 5 s model works on Nexar if s5 or s5z reaches >= 0.80 on 5 s Nexar cuts;
+- R3: the method transfers if that model's CCD step AUC is within 0.05 of its 5 s Nexar value;
+- R4: absolute feature levels are camera-specific if s5z beats s5 on CCD by >= 0.03 while losing <= 0.03 on Nexar.
+
+The last table (`sotif-miner metrics-table`) has every number, with per-scene step AUC for the Car Crash Dataset
+(camera car involved vs other vehicles).
+
 ## autoresearch: the Karpathy loop on Stage 1 (unattended)
 An agent edits one file (`src/sotif_miner/mining/experimental.py`), runs one fixed experiment, and keeps or reverts
 the change with git, round after round. The referee `sotif-miner autoresearch-eval` measures (5-fold CV AUC over 3

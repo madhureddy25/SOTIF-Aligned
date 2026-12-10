@@ -48,7 +48,7 @@ def _win_span(w: CandidateWindow) -> tuple[float, float, float]:
     return w.start_frame / w.fps, w.end_frame / w.fps, w.onset_frame / w.fps
 
 
-def evaluate_train(results: list[ClipResult], tol_s: float = 1.0) -> dict:
+def evaluate_train(results: list[ClipResult], tol_s: float = 1.0, group_auc: bool = False) -> dict:
     pos = [r for r in results if r.clip.positive]
     neg = [r for r in results if not r.clip.positive]
     hits, early, leads = 0, 0, []
@@ -86,6 +86,13 @@ def evaluate_train(results: list[ClipResult], tol_s: float = 1.0) -> dict:
     total = sum(r.duration_s for r in results)
     covered = sum(_covered_seconds(r) for r in results)
     n_pos = max(len(pos), 1)
+    by_group = {k: {m: float(np.mean(v)) for m, v in d.items()} | {"n": max(len(v) for v in d.values())}
+                for k, d in sorted(per_group.items())}
+    if group_auc:  # step AUC of each group's positive clips against all negatives (off inside the bootstrap)
+        for key in [k for k, d in by_group.items() if "recall" in d]:
+            members = [r for r in pos if key in (f"weather={r.clip.weather}", f"light={r.clip.light}",
+                                                 f"scene={r.clip.scene}")]
+            by_group[key]["step_auc"] = step_auc(members + neg)
     return {
         "n_positive": len(pos),
         "n_negative": len(neg),
@@ -97,8 +104,7 @@ def evaluate_train(results: list[ClipResult], tol_s: float = 1.0) -> dict:
         "negative_windows_per_minute": neg_windows / neg_minutes if neg_minutes else None,
         "compression": 1.0 - covered / total if total else None,
         "step_auc": step_auc(results),
-        "by_group": {k: {m: float(np.mean(v)) for m, v in d.items()} | {"n": max(len(v) for v in d.values())}
-                     for k, d in sorted(per_group.items())},
+        "by_group": by_group,
     }
 
 
