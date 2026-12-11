@@ -578,6 +578,43 @@ This is the part that makes the results credible — we did not paper over anyth
     numbers move little (5 s cuts 0.81 -> 0.77 masked). #28 re-trains and re-measures with clean labels, and
     also tests whether the 10-20 s dip comes from steps before a Nexar event being counted as normal driving.
 
+28. **Label check: with clean labels, models trained on 5 s cuts match v8 on Nexar and beat it on new footage
+    by 0.10-0.14; about a quarter of step AUC is still lost to the new footage.** #27 fixed the training labels
+    (the warm-up now always wins over the event band). `scripts/label_check.ps1` re-scored every context-check
+    run with the fixed labels, re-trained the 5 s models (`s5`: change + levels, `s5z`: change only) on 5 s cuts of
+    the training clips, and scored them. "vs negative clips" = AUC with normal steps taken from negative clips
+    only. Rules set before the run (RUN_ON_WINDOWS.md, "Label check").
+
+    | model (step AUC, warm-up masked) | Nexar full | Nexar 5 s | CCD | CCD, camera car in the crash | CCD, other vehicles |
+    |---|---|---|---|---|---|
+    | v8 (full clips) | **0.960** [0.943, 0.974] | 0.805 | 0.589 | 0.669 | 0.498 |
+    | s5 (5 s cuts) | 0.956 [0.932, 0.973] | **0.965** | 0.694 [0.679, 0.708] | 0.817 | 0.555 |
+    | s5z (5 s cuts, change only) | 0.941 [0.915, 0.961] | 0.952 | **0.731** [0.716, 0.744] | **0.834** | 0.614 |
+
+    Cross-validated on the training cuts: s5 0.948, s5z 0.932. v8 on 20 s / 10 s cuts: 0.549 / 0.613 (0.562 /
+    0.619 against negative clips only).
+
+    - **L1 (the 10-20 s dip is a labelling effect): rejected.** Counting only negative clips' steps as normal
+      leaves v8 at 0.56 / 0.62, so the dip is not about pre-event steps of Nexar positives. Two explanations are
+      now ruled out (#27's start-up effect, this one); v8's behaviour on mid-length cuts stays unexplained. It
+      matters less in practice: the 5 s models do not have it (they hold 0.96 from 5 s to full clips).
+    - **L2 (a 5 s model is the better choice for new footage): passes for both.** On CCD s5 gains +0.105 and s5z
+      +0.142 over v8, while on full Nexar clips they stay within 0.004 and 0.019 of v8.
+    - **Corrected #26 numbers.** With clean labels s5 / s5z read 0.965 / 0.952 on 5 s cuts and 0.694 / 0.731 on
+      CCD (#26 said 0.97 / 0.95 and 0.71 / 0.74): the conclusions of #26 hold, slightly weaker.
+    - **The footage gap, length matched:** best Nexar 5 s 0.952-0.965 vs CCD 0.694-0.731, about 0.23-0.27; on
+      crashes the camera car is in, 0.12-0.15. Crashes between other vehicles stay near chance (0.50-0.61).
+    - **Operating points.** On full Nexar clips v8 (masked) keeps the fewest false windows: 1.95 / min at recall
+      0.93, vs 2.42 (s5) and 3.02 (s5z) at the thresholds chosen on 5 s cuts. On 5 s Nexar cuts s5 gives recall
+      0.92 with 11% of normal clips flagged; on CCD the same threshold gives recall 0.60-0.63 with 30-32% flagged.
+      v8's threshold does not carry to short clips at all (recall 0.01 on 5 s cuts, 0.00 on CCD).
+
+    Summary of #24-#28: on new, short footage the Nexar model fell from 0.93 to 0.60. Clip length explains about
+    40% of that; training on short cuts recovers it without losing anything on Nexar; what remains (~0.25, ~0.13
+    for crashes the camera car is in) is the change of footage - and the YouTube/BDD100K source split of CCD may
+    account for part of it. Crashes between other vehicles are outside what this ego-centred miner sees. The
+    default model stays v8 (best operating point on Nexar-like long clips); for short or new footage, s5z.
+
 Each fix is a separate commit with the evidence in its message.
 
 ---
@@ -599,9 +636,11 @@ Each fix is a separate commit with the evidence in its message.
   hard-brake/normal split and the cause tags are still single-rater; the page is packed for a second person (#24).
 - **Expert check of the SOTIF tags:** the blind 50-event page is built (#24); no expert answers yet. Rule set in
   advance: a tag type is supported if agreement >= 70% and kappa >= 0.4.
-- **Second dataset:** on CCD (5 s clips) the Nexar model drops to step AUC 0.60 (#24); clip length explains part of
-  it, new footage the rest (#26). The 5 s models' numbers in #26 were inflated by a labelling bug (#27) and are
-  being re-measured; crashes between other vehicles stay near chance for every model.
+- **Second dataset:** on CCD (5 s clips) v8 drops to step AUC 0.59; a model trained on 5 s cuts reaches 0.73
+  (0.83 on crashes involving the camera car) while matching v8 on Nexar (#28). About 0.25 is still lost to the
+  new footage, partly perhaps to CCD's source split; crashes between other vehicles stay near chance. Open: one
+  model trained on mixed lengths, to keep v8's operating point on long clips and s5z's robustness on short ones;
+  v8's dip on 10-20 s cuts is unexplained.
 - **Independent root-cause check:** the taxonomy groups *why windows fired* (#12, #13); validating causes
   needs labels the rules do not read — human review or CARLA counterfactuals.
 - **Lane-relative cues (Phase B):** lane position needs pixels the perception cache does not keep; a
