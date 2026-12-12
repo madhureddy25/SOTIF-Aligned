@@ -386,6 +386,28 @@ Rules, set before the run:
 - L2: a 5 s model is the better choice for new footage if it beats v8 on CCD by >= 0.05 step AUC while staying
   within 0.02 of v8 on full Nexar clips.
 
+## Mixed-length check: one model for long clips and short / new footage (journal #29)
+
+Trains one Stage-1 model on full, 20 s, 10 s and 5 s cuts of the same training clips (held-out clips excluded;
+CV folds keep all cuts of a clip together), in four variants: with / without absolute levels, with / without
+length balancing (`train-stage1 --add-run ... --balance-lengths`). Each is scored on the held-out clips at every
+length and on the Car Crash Dataset. About 3-5 h, resumable; needs the context, warm-up and label checks:
+
+```powershell
+cd D:\work\sotif-miner
+conda activate sotif
+Set-ExecutionPolicy -Scope Process Bypass
+& D:\work\SOTIF-Aligned\scripts\mixed_check.ps1
+```
+
+Rules, set before the run:
+- M1 (keeps v8 on long clips): full held-out clips, step AUC >= 0.950 and false windows <= 2.30 / min at recall
+  >= 0.90;
+- M2 (keeps the short-clip robustness): CCD step AUC >= 0.711 and 5 s Nexar cuts >= 0.945;
+- M3 (fixes the mid-length dip): 20 s and 10 s cuts step AUC >= 0.85;
+- a model passing M1 and M2 becomes the single default (highest CCD AUC among those that pass); otherwise the
+  v8 / s5z split stays.
+
 ## autoresearch: the Karpathy loop on Stage 1 (unattended)
 An agent edits one file (`src/sotif_miner/mining/experimental.py`), runs one fixed experiment, and keeps or reverts
 the change with git, round after round. The referee `sotif-miner autoresearch-eval` measures (5-fold CV AUC over 3

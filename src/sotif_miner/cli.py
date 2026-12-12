@@ -830,7 +830,12 @@ def train_stage1(run: Path = typer.Option(..., help="Nexar run folder with store
                  gbm: str | None = typer.Option(None, help="Stage-1 booster: hgb (scikit-learn, CPU) or xgboost (GPU)"),
                  device: str | None = typer.Option(None, help="xgboost device: cuda (GPU, default) or cpu"),
                  hard_negatives: bool = typer.Option(False, help="Retrain with the model's own false alarms on "
-                                                     "ordinary driving repeated (hard-negative mining)")):
+                                                     "ordinary driving repeated (hard-negative mining)"),
+                 add_run: list[Path] = typer.Option([], "--add-run", help="More run folders to pool with --run (e.g. "
+                                                    "cuts of the same training clips at other lengths); CV folds "
+                                                    "keep every cut of a clip together"),
+                 balance_lengths: bool = typer.Option(False, help="Repeat the rows of shorter cuts so every clip "
+                                                      "length contributes about equally (with --add-run)")):
     """Train the learned Stage 1 scorer; report clip-grouped cross-validated metrics per threshold."""
     import copy
 
@@ -845,6 +850,8 @@ def train_stage1(run: Path = typer.Option(..., help="Nexar run folder with store
         cross_validate,
         fit,
         learned_samples,
+        length_reps,
+        rec_key,
         select_names,
         step_labels,
     )
@@ -861,6 +868,28 @@ def train_stage1(run: Path = typer.Option(..., help="Nexar run folder with store
     recs = [r for r in recs if r.get("features") and "positive" in r]
     if not recs:
         raise typer.BadParameter("no clips with stored features + labels (mine with `sotif-miner nexar` v4+)")
+    if add_run:
+        pooled = [(run, recs)]
+        for extra in add_run:
+            if not (extra / "clips").is_dir():
+                raise typer.BadParameter(f"run folder not found: {extra.resolve() / 'clips'}")
+            if any(extra.resolve() == r.resolve() for r, _ in pooled):
+                raise typer.BadParameter(f"run given twice: {extra}")
+            more = [json.loads(f.read_text()) for f in sorted((extra / "clips").glob("*.json"))]
+            pooled.append((extra, [r for r in more if r.get("features") and "positive" in r]))
+        recs = []
+        for src, rs in pooled:
+            for r in rs:
+                r["key"], r["group"] = f"{src.name}/{r['clip_id']}", r["clip_id"]
+            lens = sorted({float(r.get("crop_len") or 0) for r in rs})
+            typer.echo(f"  {src}: {len(rs)} clips, length {', '.join('full' if L == 0 else f'{L:g} s' for L in lens)}")
+            recs += rs
+        typer.echo(f"  pooled: {len(recs)} records from {len({r['group'] for r in recs})} source clips "
+                   "(CV CIs resample records, and cuts of one clip are not independent: read them as a bit narrow)")
+    if balance_lengths:
+        reps = length_reps(recs)
+        typer.echo("  length balancing, rows repeated: " + ", ".join(
+            f"{'full' if L == 0 else f'{L:g} s'} x{k}" for L, k in sorted(reps.items())))
     clips = {c.clip_id: c for c in load_nexar(root, "train")}
     typer.echo(f"{len(recs)} clips ({sum(bool(r['positive']) for r in recs)} positive); "
                f"{'causal' if causal else 'offline (+-2 s context)'}; {folds}-fold CV grouped by clip ...")
@@ -875,7 +904,7 @@ def train_stage1(run: Path = typer.Option(..., help="Nexar run folder with store
     pe, pn = [], []
     for r in recs:
         y = step_labels(r["features"], bool(r["positive"]), r.get("event_s"), r.get("alert_s"))
-        p = oof[r["clip_id"]]
+        p = oof[rec_key(r)]
         pe += list(p[y == 1])
         if not r["positive"]:
             pn += list(p[y == 0])
@@ -889,7 +918,7 @@ def train_stage1(run: Path = typer.Option(..., help="Nexar run folder with store
         c2["mining"]["t_on"], c2["mining"]["t_off"] = thr, thr * 0.7
         results = []
         for r in recs:
-            samples = learned_samples(r["features"], oof[r["clip_id"]], c2)
+            samples = learned_samples(r["features"], oof[rec_key(r)], c2)
             wins = slice_windows(samples, [set(i) for i in r.get("implicated", [])], c2, r["fps"],
                                  r.get("last_frame", 0), r["clip_id"])
             if r["clip_id"] in clips:
@@ -927,7 +956,7 @@ def train_stage1(run: Path = typer.Option(..., help="Nexar run folder with store
     c2["mining"]["t_on"], c2["mining"]["t_off"] = best_thr, best_thr * 0.7
     oof_results = []
     for r in recs:
-        samples = learned_samples(r["features"], oof[r["clip_id"]], c2)
+        samples = learned_samples(r["features"], oof[rec_key(r)], c2)
         wins = slice_windows(samples, [set(i) for i in r.get("implicated", [])], c2, r["fps"],
                              r.get("last_frame", 0), r["clip_id"])
         if r["clip_id"] in clips:
@@ -936,7 +965,8 @@ def train_stage1(run: Path = typer.Option(..., help="Nexar run folder with store
                                           "negative_windows_per_minute", "compression"), n=1000)
     cv_ci["_meta"] = {"kind": "cross_validated_out_of_fold", "threshold": best_thr, "folds": folds,
                       "n_clips": len(recs), "step_auc": step_auc, "causal": causal, "n_features": len(names),
-                      "dropped": drop, "raw_levels": raw_levels, "gbm": booster, "hard_negatives": hard_negatives}
+                      "dropped": drop, "raw_levels": raw_levels, "gbm": booster, "hard_negatives": hard_negatives,
+                      "runs": [str(run)] + [str(r) for r in add_run], "balance_lengths": balance_lengths}
     if not tag:
         tag = "_".join(x for x in ("legacy" if legacy_features else "", "drop" if drop else "",
                                    "zonly" if no_raw else "", "xgb" if booster == "xgboost" else "",
