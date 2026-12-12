@@ -225,6 +225,39 @@ def _fit_hard(X: np.ndarray, y: np.ndarray, groups: np.ndarray, cfg: dict, seed:
     return _balanced_fit(_new_model(seed, cfg), X[idx], y[idx])
 
 
+def rec_key(rec: dict) -> str:
+    """A record's identity in out-of-fold results: `key` when records from several runs are pooled (the same
+    clip can appear as a full clip and as cuts), else its clip id."""
+    return rec.get("key") or rec["clip_id"]
+
+
+def _rows(X: np.ndarray, y: np.ndarray, rec: dict) -> tuple[np.ndarray, np.ndarray]:
+    """The labelled rows of one record, repeated `reps` times (length balancing, see `length_reps`)."""
+    keep = y >= 0
+    X, y = X[keep], y[keep]
+    reps = int(rec.get("reps", 1) or 1)
+    if reps > 1:
+        X, y = np.tile(X, (reps, 1)), np.tile(y, reps)
+    return X, y
+
+
+def length_reps(recs: list[dict]) -> dict[float, int]:
+    """Repeat counts that give every clip length (a cut's `crop_len`; 0 = full clip) about the same number of
+    labelled training rows. Without it a 40 s clip contributes ~76 rows and a 5 s cut ~6, so a model trained on
+    a mix of lengths barely sees the short ones. Sets `reps` on each record and returns {length: reps}."""
+    rows: dict[float, int] = {}
+    for r in recs:
+        n = int((step_labels(r.get("features") or [], bool(r.get("positive")), r.get("event_s"),
+                             r.get("alert_s")) >= 0).sum()) if r.get("features") else 0
+        L = float(r.get("crop_len") or 0)
+        rows[L] = rows.get(L, 0) + n
+    top = max(rows.values(), default=0)
+    reps = {L: max(1, int(round(top / n))) if n else 1 for L, n in rows.items()}
+    for r in recs:
+        r["reps"] = reps[float(r.get("crop_len") or 0)]
+    return reps
+
+
 def build_dataset(recs: list[dict], cfg: dict, offsets: list[int], names: list[str] | None = None,
                   raw_levels: bool = True):
     Xs, ys, groups = [], [], []
@@ -234,10 +267,10 @@ def build_dataset(recs: list[dict], cfg: dict, offsets: list[int], names: list[s
             continue
         X = design_matrix(feats, cfg, offsets, names, raw_levels)
         y = step_labels(feats, bool(r.get("positive")), r.get("event_s"), r.get("alert_s"))
-        keep = y >= 0
-        Xs.append(X[keep])
-        ys.append(y[keep])
-        groups.append(np.full(keep.sum(), gi))
+        X, y = _rows(X, y, r)
+        Xs.append(X)
+        ys.append(y)
+        groups.append(np.full(len(y), gi))
     return np.vstack(Xs), np.concatenate(ys), np.concatenate(groups)
 
 
@@ -247,20 +280,29 @@ def offsets_for(causal: bool) -> list[int]:
 
 def cross_validate(recs: list[dict], cfg: dict, causal: bool = False, folds: int = 5, seed: int = 0,
                    names: list[str] | None = None, raw_levels: bool = True) -> dict[str, np.ndarray]:
-    """Out-of-fold step probabilities per clip_id (every clip scored by a model that never saw it).
+    """Out-of-fold step probabilities per record (`rec_key`; every clip scored by a model that never saw it).
     Folds are assigned per clip (positives and negatives interleaved), so grouping is by clip."""
     offsets = offsets_for(causal)
     recs = [r for r in recs if r.get("features")]
     clip_idx = np.arange(len(recs))
-    strata = np.array([1 if r.get("positive") else 0 for r in recs])
+    # Folds are assigned per group: a record's `group` (the source clip, when one clip appears as a full clip and
+    # as cuts) or else the record itself, so no clip is in training and test of the same fold. With one record per
+    # group this is exactly the original per-record assignment.
+    gid: dict[str, int] = {}
+    g_of = np.array([gid.setdefault(r.get("group") or rec_key(r), len(gid)) for r in recs])
+    g_pos = np.zeros(len(gid), dtype=int)
+    for i, r in enumerate(recs):
+        g_pos[g_of[i]] |= 1 if r.get("positive") else 0
+    g_idx = np.arange(len(gid))
     # interleave positives/negatives so every fold has both
-    pos_idx, neg_idx = clip_idx[strata == 1], clip_idx[strata == 0]
+    pos_idx, neg_idx = g_idx[g_pos == 1], g_idx[g_pos == 0]
     if seed:  # a different fold assignment per seed (seed 0 = the original, deterministic one)
         rng = np.random.default_rng(seed)
         pos_idx, neg_idx = rng.permutation(pos_idx), rng.permutation(neg_idx)
     order = np.concatenate([pos_idx, neg_idx])
-    fold_of = np.empty(len(recs), dtype=int)
-    fold_of[order] = np.arange(len(order)) % folds
+    g_fold = np.empty(len(gid), dtype=int)
+    g_fold[order] = np.arange(len(order)) % folds
+    fold_of = g_fold[g_of]
     # Each clip's design matrix and labels do not depend on the fold: build them once, reuse in every fold.
     mats = [design_matrix(r["features"], cfg, offsets, names, raw_levels) for r in recs]
     labels = [step_labels(r["features"], bool(r.get("positive")), r.get("event_s"), r.get("alert_s")) for r in recs]
@@ -268,17 +310,18 @@ def cross_validate(recs: list[dict], cfg: dict, causal: bool = False, folds: int
     hn = _hard_cfg(cfg)
     for f in range(folds):
         train = [i for i in clip_idx if fold_of[i] != f]
-        X = np.vstack([mats[i][labels[i] >= 0] for i in train])
-        y = np.concatenate([labels[i][labels[i] >= 0] for i in train])
+        parts = [_rows(mats[i], labels[i], recs[i]) for i in train]
+        X = np.vstack([p[0] for p in parts])
+        y = np.concatenate([p[1] for p in parts])
         if len(np.unique(y)) < 2:
             raise ValueError("training fold has a single class; need positive and negative clips")
         if hn:
-            g = np.concatenate([np.full(int((labels[i] >= 0).sum()), i) for i in train])
+            g = np.concatenate([np.full(len(p[1]), i) for i, p in zip(train, parts, strict=True)])
             m = _fit_hard(X, y, g, cfg, seed, hn)
         else:
             m = _balanced_fit(_new_model(seed, cfg), X, y)
         for i in clip_idx[fold_of == f]:
-            oof[recs[i]["clip_id"]] = m.predict_proba(mats[i])[:, 1]
+            oof[rec_key(recs[i])] = m.predict_proba(mats[i])[:, 1]
     return oof
 
 

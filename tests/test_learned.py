@@ -213,3 +213,69 @@ def test_hard_negative_training_still_learns_and_changes_the_model(cfg):
     assert any(not np.allclose(hard[k], plain[k]) for k in plain)
     m = fit(recs, cfg)
     assert m.predict_steps(recs[0]["features"], cfg).shape == (80,)
+
+
+def _cuts(recs, length=5.0):
+    """5 s cuts of `recs` as `crop` writes them: same clip ids, times restarted, event ~3.6 s in."""
+    out = []
+    for i, r in enumerate(recs):
+        c = {**r, "features": _feats(n=int(length / 0.5), spike_at=3.1 if r["positive"] else None, seed=500 + i),
+             "duration_s": length, "last_frame": int(length * 10), "implicated": [[] for _ in range(int(length / 0.5))],
+             "crop_len": length}
+        if r["positive"]:
+            c.update(event_s=3.6, alert_s=2.6, crop_t0=r["event_s"] - 3.6)
+        else:
+            c["crop_t0"] = 10.0
+        out.append(c)
+    return out
+
+
+def test_pooled_cuts_of_one_clip_share_a_fold(cfg):
+    """A full clip and its copy under another key but the same group are scored by the same fold model (identical
+    input -> identical output); in different folds the copy would have been in the other's training data."""
+    from sotif_miner.mining.learned import rec_key
+
+    base = _recs(8, 8)
+    recs = [{**r, "key": f"a/{r['clip_id']}", "group": r["clip_id"]} for r in base] + \
+           [{**r, "key": f"b/{r['clip_id']}", "group": r["clip_id"]} for r in base]
+    oof = cross_validate(recs, cfg, folds=4)
+    assert set(oof) == {rec_key(r) for r in recs} and len(oof) == 32
+    for r in base:
+        assert np.array_equal(oof[f"a/{r['clip_id']}"], oof[f"b/{r['clip_id']}"])
+
+
+def test_length_reps_balances_rows_per_length():
+    from sotif_miner.mining.learned import length_reps
+
+    full = _recs(4, 4)
+    cuts = _cuts(full)
+    reps = length_reps(full + cuts)
+    assert reps[0.0] == 1 and reps[5.0] > 5
+    rows = {}
+    for r in full + cuts:
+        n = int((step_labels(r["features"], r["positive"], r["event_s"], r["alert_s"]) >= 0).sum())
+        rows[r.get("crop_len") or 0] = rows.get(r.get("crop_len") or 0, 0) + n * r["reps"]
+    assert 0.7 < rows[5.0] / rows[0] < 1.4
+
+
+def test_cli_train_stage1_pools_runs_of_several_lengths(tmp_path):
+    import joblib
+    from typer.testing import CliRunner
+
+    from sotif_miner.cli import app
+
+    full = _recs(8, 8)
+    root, run = _fake_nexar(tmp_path, full)
+    run5 = tmp_path / "run5"
+    (run5 / "clips").mkdir(parents=True)
+    for r in _cuts(full):
+        (run5 / "clips" / f"{r['clip_id']}.json").write_text(json.dumps({**r, "windows": [], "samples": []}))
+    res = CliRunner().invoke(app, ["train-stage1", "--run", str(run), "--root", str(root), "--folds", "4",
+                                   "--add-run", str(run5), "--balance-lengths", "--tag", "mix"])
+    assert res.exit_code == 0, res.output
+    assert "pooled: 32 records from 16 source clips" in res.output and "5 s x" in res.output
+    meta = json.loads((run / "stage1_cv_metrics_mix.json").read_text())["_meta"]
+    assert meta["n_clips"] == 32 and meta["balance_lengths"] is True and len(meta["runs"]) == 2
+    assert joblib.load(run / "stage1_model_mix.joblib").cv_report["n_clips"] == 32
+    res = CliRunner().invoke(app, ["train-stage1", "--run", str(run), "--root", str(root), "--add-run", str(run)])
+    assert res.exit_code != 0 and "given twice" in res.output
