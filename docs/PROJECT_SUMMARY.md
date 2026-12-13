@@ -146,7 +146,7 @@ These results are reported because they limit the claims above and show where th
 5. **Better detection did not mean better mining (#18, #19).** The large corner-case gain on CODA did not turn
    into clearly better near-miss mining on Nexar. About half of the 20% drop in false windows came from
    switching to the smaller model, not from fine-tuning, and neither half is clear on its own.
-6. **The model does not transfer to the second dataset unchanged (#24, #26, #28).** On CCD the Nexar model's
+6. **The model does not transfer to the second dataset unchanged (#24, #26, #28, #29).** On CCD the Nexar model's
    step AUC fell from 0.93 to 0.60, below the hand-written rule score (0.66). Controlled tests with cached
    perception split the cause:
    - **Clip length explains about 40% of the drop.** Models trained on 5 s cuts of the training clips reach
@@ -157,6 +157,11 @@ These results are reported because they limit the claims above and show where th
      latter.
    - The CCD gap may partly come from its source split: crash clips are YouTube uploads and normal clips are
      BDD100K fleet video.
+   - **One model for every length does not close it (#29).** Trained on full, 20, 10 and 5 s cuts together, a
+     model holds 0.95-0.96 at every Nexar length (v8 fell to 0.55-0.61 on 10-20 s cuts), but the trade stays:
+     with absolute levels it reaches only 0.70 on CCD; without them 0.75 on CCD (0.86 on crashes the camera car
+     is in) and 0.94 on full Nexar clips. Its operating point on Nexar (1.45 vs 1.95 false windows per minute)
+     comes with alerts 0.6 s later, so v8 stays the default.
 7. **Three pipeline bugs were found by the experiments themselves:**
    - a feature that was always zero (#7);
    - pedestrians invisible to the interaction cues (#16);
@@ -177,14 +182,14 @@ These results are reported because they limit the claims above and show where th
 - **SOTIF mapping.** Area 2 / Area 3 means "recurs in this corpus" or "does not", not "known to the
   standard". Root causes are not independently validated; that would need human labels or simulator
   counterfactuals.
-- **Scope.** This is an offline triage and analysis tool, not an on-vehicle system. One unexplained effect
-  remains: the full-clip model is weak on 10-20 s cuts (step AUC 0.55-0.61).
+- **Scope.** This is an offline triage and analysis tool, not an on-vehicle system. The full-clip model is weak
+  on 10-20 s cuts (step AUC 0.55-0.61); training on cuts removes this (#29), but its mechanism is not identified.
 
 ## 7. Open work, in order of expected value
 
-1. **A model trained on mixed clip lengths.** It should keep the full-clip model's operating point on long
-   clips and the short-clip models' robustness on new footage. Until then the default is v8 for long clips
-   and s5z for short or new footage.
+1. **Model choice is settled for now (#29).** v8 for Nexar-like long clips (earliest warnings), the mixed-length
+   model `mix` where review load matters more than early warning, `mixz` for short or new footage. One model
+   for both would need features that carry absolute context without being camera-specific.
 2. **A second human reviewer and the expert's tag check.** The review pack and the 50-event expert page are
    ready; scoring is one command.
 3. **A VLM fine-tuned on the 1,300 labelled training clips**, or a VLM's close-call probability used as a
@@ -203,5 +208,5 @@ video and warns a median 2.9 s before the official alert. The evaluation was che
 
 These checks also produced well-supported negative results. More data, more track features, hard negatives
 and zero-shot VLM judges did not reduce false alarms. Corner-case detector gains did not carry into mining.
-Transfer to a second dataset is limited, about 40% by clip length (fixable by training on short cuts) and
+Transfer to a second dataset is limited, about 40% by clip length (fixable by training on cuts) and
 the rest by the change of footage.

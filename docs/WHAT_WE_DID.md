@@ -615,6 +615,66 @@ This is the part that makes the results credible — we did not paper over anyth
     account for part of it. Crashes between other vehicles are outside what this ego-centred miner sees. The
     default model stays v8 (best operating point on Nexar-like long clips); for short or new footage, s5z.
 
+29. **Mixed-length check: one model for all clip lengths removes the mid-length dip, but no single model wins
+    on both Nexar and new footage; v8 stays the default.** #28 left a split: v8 (full clips) has the best
+    operating point on Nexar, s5z (5 s cuts) the best step AUC on the Car Crash Dataset (CCD). `scripts/mixed_check.ps1`
+    trained one model on full, 20 s, 10 s and 5 s cuts of the same 1,300 training clips (`train-stage1 --add-run`;
+    held-out clips excluded; CV folds keep every cut of a clip together), in four variants: with / without
+    absolute levels (`z` = change only), with / without length balancing (`b`: rows of shorter cuts repeated so
+    each length contributes about equally). Each was scored on the 200 held-out clips at every length and on CCD.
+    Rules set before the run (RUN_ON_WINDOWS.md, "Mixed-length check").
+
+    | step AUC (warm-up masked) | Nexar full | 20 s | 10 s | 5 s | CCD | CCD, camera car | false windows / min, full | recall, full |
+    |---|---|---|---|---|---|---|---|---|
+    | v8 (full clips) | **0.960** | 0.549 | 0.613 | 0.805 | 0.589 | 0.669 | 1.95 | 0.93 |
+    | s5 (5 s cuts) | 0.956 | 0.937 | 0.933 | 0.965 | 0.694 | 0.817 | 2.42 | 0.92 |
+    | s5z (5 s cuts, change only) | 0.941 | 0.911 | 0.904 | 0.952 | 0.731 | 0.834 | 3.02 | 0.93 |
+    | **mix** (all lengths) | 0.953 | **0.960** | **0.961** | 0.963 | 0.699 | 0.828 | **1.45** | 0.92 |
+    | **mixz** (all lengths, change only) | 0.940 | 0.952 | 0.952 | 0.948 | **0.749** | **0.856** | 2.24 | 0.92 |
+    | mixb (balanced) | 0.951 | 0.959 | 0.960 | **0.968** | 0.703 | 0.832 | 1.95 | 0.91 |
+    | mixbz (balanced, change only) | 0.932 | 0.947 | 0.947 | 0.957 | 0.741 | 0.850 | 2.25 | 0.89 |
+
+    (95% CIs about +-0.02 on Nexar, +-0.013 on CCD; mix on CCD 0.699 [0.684, 0.713], mixz 0.749 [0.736, 0.762].)
+
+    - **M1 (keeps v8 on long clips: full AUC >= 0.950, <= 2.30 false windows / min at recall >= 0.90):** mix and
+      mixb pass; mixz (0.940) and mixbz (0.932) fail.
+    - **M2 (keeps the short-clip robustness: CCD >= 0.711, 5 s cuts >= 0.945):** mixz and mixbz pass; mix (0.699)
+      and mixb (0.703) fail.
+    - **M3 (fixes the mid-length dip: 20 s and 10 s >= 0.85):** all four pass (0.947-0.961). s5 and s5z, measured
+      on these lengths for the first time, hold 0.90-0.94 too.
+    - **Decision: no model passes M1 and M2, so the split stays.**
+
+    *Follow-up, rule set before running it:* mix fired fewer false windows than v8 on full held-out clips
+    (1.45 vs 1.95 / min), so a paired bootstrap on the same 200 clips (`eval-closed-loop`, 2,000 draws) decided
+    whether mix replaces v8 for long clips: only if the false-window change lies wholly below zero and the
+    recall change's lower bound is >= -0.05. Change [95% CI], v8 -> mix: false windows **-0.50 / min
+    [-0.75, -0.22]** (down), video discarded +0.052 [+0.038, +0.064] (up), recall -0.02 **[-0.062, +0.018]**,
+    early recall -0.11 [-0.18, -0.05] (down), median lead -0.64 s [-1.08, -0.22] (shorter). The recall bound
+    misses -0.05, so **mix does not replace v8**. As in #18, this is a trade, not a better model: a quarter fewer
+    false windows, but alerts about 0.6 s later. The curve did not move (full-clip AUC 0.953 vs 0.960), only the
+    operating point slid along it.
+
+    Readings:
+    1. **The 10-20 s dip came from training on one length.** Every model that saw cuts during training holds
+       >= 0.90 at 20 s and 10 s, against v8's 0.55 / 0.61. What v8 learned about steps with a short z-score
+       baseline is the likely cause; the exact mechanism (#27 and #28 ruled out two) is still not identified, but
+       the problem is solved by training on cuts.
+    2. **Absolute levels are the trade, not clip length.** With levels, one model holds 0.95-0.96 at every Nexar
+       length but stays at 0.70 on CCD; without them it gains 0.05 on CCD (0.749) and loses about 0.013 on Nexar.
+       This repeats #26's R4: levels are camera-specific.
+    3. **Length balancing does not help.** mixb matches mix on AUC but raises false windows
+       (1.95 vs 1.45 / min on full clips); mixbz is below mixz everywhere. Not needed.
+    4. **For short or new footage, mixz is at least as good as s5z** at every length (CCD 0.749 vs 0.731, crashes
+       the camera car is in 0.856 vs 0.834, 20 / 10 s cuts 0.95 vs 0.90-0.91, 5 s 0.948 vs 0.952). This is a
+       reading of the table, not a pre-set test, and its CCD threshold is looser (recall 0.78 with 49% of normal
+       clips flagged, vs 0.63 / 30% for s5z).
+
+    Limits: the four variants and the follow-up were all chosen and judged on the same 200 held-out clips, so the
+    paired check is not independent of the choice of mix; the CV intervals of the pooled models are slightly
+    narrow (cuts of one clip are not independent). Defaults now: **v8** for Nexar-like long clips (earliest
+    warnings, 1.95 false windows / min), **mix** where review load matters more than early warning (1.45 / min,
+    0.6 s later), **mixz** for short or new footage.
+
 Each fix is a separate commit with the evidence in its message.
 
 ---
@@ -636,16 +696,17 @@ Each fix is a separate commit with the evidence in its message.
   hard-brake/normal split and the cause tags are still single-rater; the page is packed for a second person (#24).
 - **Expert check of the SOTIF tags:** the blind 50-event page is built (#24); no expert answers yet. Rule set in
   advance: a tag type is supported if agreement >= 70% and kappa >= 0.4.
-- **Second dataset:** on CCD (5 s clips) v8 drops to step AUC 0.59; a model trained on 5 s cuts reaches 0.73
-  (0.83 on crashes involving the camera car) while matching v8 on Nexar (#28). About 0.25 is still lost to the
-  new footage, partly perhaps to CCD's source split; crashes between other vehicles stay near chance. Open: one
-  model trained on mixed lengths, to keep v8's operating point on long clips and s5z's robustness on short ones;
-  v8's dip on 10-20 s cuts is unexplained.
+- **Second dataset:** on CCD (5 s clips) v8 drops to step AUC 0.59; models trained on cuts reach 0.73-0.75
+  (0.83-0.86 on crashes involving the camera car) while matching v8 on Nexar (#28, #29). One model trained on all
+  lengths removes v8's dip on 10-20 s cuts, but no single model is best on both Nexar and CCD: absolute levels
+  help on Nexar and cost about 0.05 on CCD (#29). About 0.2 is still lost to the new footage, partly perhaps to
+  CCD's source split; crashes between other vehicles stay near chance.
 - **Independent root-cause check:** the taxonomy groups *why windows fired* (#12, #13); validating causes
   needs labels the rules do not read — human review or CARLA counterfactuals.
 - **Lane-relative cues (Phase B):** lane position needs pixels the perception cache does not keep; a
   decode-only pass (no detector) would add it. Worth it only if the confound check leaves headroom.
-- **False alarms (~2.0/min):** masking the warm-up cut them from 2.34 to 1.95 per minute (#27). The two
+- **False alarms (~2.0/min):** masking the warm-up cut them from 2.34 to 1.95 per minute (#27). The
+  mixed-length model fires 1.45 per minute, but only by warning about 0.6 s later (#29). The two
   feature/training fixes failed (#22), and a zero-shot video VLM as a second stage failed too (#23: it calls
   nearly everything normal). Open: a VLM's close-call probability as a ranking
   score, or a VLM fine-tuned on the training clips.
