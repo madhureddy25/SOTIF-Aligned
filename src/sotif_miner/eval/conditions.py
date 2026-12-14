@@ -7,6 +7,7 @@ about the kinematic or causal tags (those need the expert check).
 """
 from __future__ import annotations
 
+import re
 from collections import Counter
 
 import numpy as np
@@ -78,6 +79,11 @@ def _axis(pairs: list[tuple[str, str, str]], n_boot: int, seed: int) -> dict:
     return out
 
 
+def clip_of(window_id: str) -> str:
+    """Cards carry their window's id (`<clip>_w000`, mining/scorer.py); the dataset labels are per clip."""
+    return re.sub(r"_w\d+$", "", window_id)
+
+
 def condition_agreement(cards: list[dict], meta: dict[str, tuple[str, str]], n_boot: int = 1000,
                         seed: int = 0) -> dict:
     """cards: diagnosis cards (clip_id, scene.illumination, scene.weather). meta: clip_id -> (light, weather) as
@@ -85,7 +91,8 @@ def condition_agreement(cards: list[dict], meta: dict[str, tuple[str, str]], n_b
     light, weather = [], []
     raw = {"dataset_light": Counter(), "dataset_weather": Counter()}
     for c in cards:
-        m = meta.get(c.get("clip_id", ""))
+        cid = clip_of(c.get("clip_id", ""))
+        m = meta.get(cid)
         if m is None:
             continue
         sc = c.get("scene") or {}
@@ -93,9 +100,9 @@ def condition_agreement(cards: list[dict], meta: dict[str, tuple[str, str]], n_b
         raw["dataset_weather"][m[1]] += 1
         x, y = card_light(sc.get("illumination")), nexar_light(m[0])
         if x and y:
-            light.append((c["clip_id"], x, y))
+            light.append((cid, x, y))
         x, y = card_weather(sc.get("weather")), nexar_weather(m[1])
         if x and y:
-            weather.append((c["clip_id"], x, y))
+            weather.append((cid, x, y))
     return {"light": _axis(light, n_boot, seed), "weather": _axis(weather, n_boot, seed + 1),
             "dataset_values": {k: dict(v) for k, v in raw.items()}}

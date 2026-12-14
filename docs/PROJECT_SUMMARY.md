@@ -115,6 +115,16 @@ Ordinary objects improved as well (0.75 → 0.80).
 - **The reviewer is reproducible (#25).** Against Nexar's own annotators (an independent labelling), the
   reviewer agrees at **kappa 0.96** (raw agreement 0.987 [0.963, 0.996], n = 231).
 
+### 4.5 Comparison with published methods (#30)
+
+On the official Nexar test set (1,344 clips of about 10 s, ending 0.5-1.5 s before the event), the model chosen
+beforehand on the held-out clips (mixed lengths, past-only context) reaches **pooled AP 0.732 [0.703, 0.763]**
+and AUC 0.736. Published results on the same clips: UString 0.48, DSTA 0.53, an FCW ADAS system 0.58,
+BADAS-Open 0.86 (a video foundation model fine-tuned end to end), BADAS 1.0 0.91 (40k proprietary clips). On
+test-private, never used before, AUC is 0.743 against 0.708 on the held-out cuts, so reusing the held-out clips
+did not inflate the results. The full-clip model v8 reaches only 0.583 here: the best model on one benchmark is
+not the best on the other.
+
 ## 5. What did not work (negative results)
 
 These results are reported because they limit the claims above and show where the remaining problems are.
@@ -189,8 +199,9 @@ These results are reported because they limit the claims above and show where th
 
 ## 7. Open work, in order of expected value
 
-The gaps a journal reviewer would raise, and the plan for each, are in [PAPER_PLAN.md](PAPER_PLAN.md). The next
-run is `benchmark_check.ps1`: the official Nexar test set against published methods, with test-private untouched.
+The gaps a journal reviewer would raise, and the plan for each, are in [PAPER_PLAN.md](PAPER_PLAN.md). The
+comparison with published methods and the fresh test set are done (#30); the scene-condition check needs one
+rerun, and the cause tags need the expert.
 
 1. **Model choice is settled for now (#29).** v8 for Nexar-like long clips (earliest warnings), the mixed-length
    model `mix` where review load matters more than early warning, `mixz` for short or new footage. One model
@@ -206,7 +217,8 @@ run is `benchmark_check.ps1`: the official Nexar test set against published meth
 
 The project delivers a working, fully local pipeline from raw dashcam video to SOTIF-tagged failure modes.
 On untouched Nexar clips its learned miner finds 93% of near-misses, discards about three quarters of the
-video and warns a median 2.9 s before the official alert. The evaluation was checked from several sides:
+video and warns a median 2.9 s before the official alert. On the official Nexar test set it beats the published
+academic and industrial baselines (AP 0.73 vs 0.48-0.58) and is 0.13 AP behind the best open video model. The evaluation was checked from several sides:
 - a within-clip confound test;
 - a blind human review that agrees with the dataset's annotators at kappa 0.96;
 - pre-registered decision rules and a paired bootstrap referee.

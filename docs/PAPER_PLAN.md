@@ -5,10 +5,10 @@ one claim, so that results can be judged against it rather than collected.
 
 | # | Gap | State | What closes it |
 |---|---|---|---|
-| 1 | No comparison with published methods | **Tooling built; needs one run** (`benchmark_check.ps1`) | Our models on the official Nexar test set, same metric as the published table |
+| 1 | No comparison with published methods | **Closed (#30)**: AP 0.73 [0.70, 0.76] vs UString 0.48, DSTA 0.53, FCW ADAS 0.58; BADAS-Open 0.86 | Our models on the official Nexar test set, same measures as the published table |
 | 2 | The novelty is "the combination" | **Decided below** | One claim, with everything else as support |
-| 3 | The SOTIF part is unvalidated | **Partly closable now** (scene conditions); causes still need the expert | Tags against independent labels; narrower wording |
-| 4 | The 200 held-out clips were reused | **Tooling built; needs one run** | test-private (never touched) with choices frozen beforehand |
+| 3 | The SOTIF part is unvalidated | **Wording narrowed**; scene-condition check fixed, to rerun (one command); causes still need the expert | Tags against independent labels; narrower wording |
+| 4 | The 200 held-out clips were reused | **Closed (#30)**: test-private AUC 0.743 vs held-out 0.708; same model ranking on both | test-private (never touched) with choices frozen beforehand |
 | 5 | CCD numbers can be misread | **Framing fixed below** | Separate table, named metric, published cross-dataset context |
 
 ## 1. Comparison with published methods
@@ -38,7 +38,7 @@ What the comparison can and cannot say:
   the miner was built to find events in long recordings. A result near the baselines is therefore a lower bound
   for the mining task.
 - The resource gap is part of the result: our scorer is a gradient-boosted model on 27 interpretable features
-  from a frozen detector, trained in minutes on one laptop GPU; BADAS-Open fine-tunes a 300M-parameter video
+  from a frozen detector, trained on one laptop GPU; BADAS-Open fine-tunes a ~300M-parameter video
   transformer.
 - Pre-set rules (B1-B3) are in the script header and in RUN_ON_WINDOWS.md. If B1 fails, the paper says so and the
   claim in section 2 still stands, because it does not rest on beating anyone.
@@ -49,6 +49,10 @@ What the comparison can and cannot say:
 > per-clip warm-up and the event-band definition — and controlling for them changes which model looks best.**
 
 Evidence already in hand (journal numbers in brackets):
+- **The benchmark flips the ranking (#30).** v8, the best model on full held-out clips (step AUC 0.960), is
+  second-worst on the official Nexar test set (AP 0.583, the FCW ADAS level). The model trained on mixed lengths
+  with past-only context reaches AP 0.732 [0.703, 0.763]. Choosing on the long-clip benchmark would have picked
+  the wrong model for the short-clip one.
 - **Clip length.** The full-clip model falls from step AUC 0.96 to 0.55-0.61 on 10-20 s cuts of the same clips
   (#26). Training on mixed lengths removes the collapse (0.95-0.96 at every length, #29).
 - **Warm-up.** 27 of the 140 false windows on normal held-out clips start in the first 2 s, before the
@@ -131,9 +135,24 @@ What still needs people:
   involved: 0.82-0.86 when it is, 0.55-0.63 when it is not). The text states the metric and the protocol in the
   table caption.
 
+## Benchmark result (#30)
+
+| | pooled AP, all 1,344 test clips | pooled AUC | test-private AUC |
+|---|---|---|---|
+| mixc (primary, chosen on held-out cuts) | **0.732** [0.703, 0.763] | 0.736 [0.710, 0.763] | 0.743 [0.706, 0.778] |
+| UString / DSTA / FCW ADAS (published) | 0.48 / 0.53 / 0.58 | 0.48 / 0.54 / 0.64 | - |
+| BADAS-Open / BADAS 1.0 (published) | 0.86 / 0.91 | 0.88 / 0.91 | - |
+
+B1 passes (beats the academic and industrial baselines), B2 fails (0.13 AP below BADAS-Open), B3 passes (no
+inflation from reusing the held-out clips). How to say it in the paper: *a laptop-scale, interpretable miner
+beats the published academic and industrial baselines on the official test set and is 0.13 AP behind the best
+open video foundation model; the gap is the price of 27 features instead of end-to-end video learning.*
+
 ## What is still open after the benchmark run
 
-1. The expert's answers (gap 3, causes). Nothing else replaces them.
-2. A second reviewer for the review pack (inter-rater kappa between humans; the reviewer-vs-annotator kappa 0.96
+1. Rerun the scene-condition check (gap 3; fixed after #30, minutes):
+   `sotif-miner condition-check --run runs\nexar_v6_diag --root D:\data\nexar --out-json runs\condition_check.json`.
+2. The expert's answers (gap 3, causes). Nothing else replaces them.
+3. A second reviewer for the review pack (inter-rater kappa between humans; the reviewer-vs-annotator kappa 0.96
    already covers reproducibility of the close-call verdicts).
-3. Writing the paper around section 2.
+4. Writing the paper around section 2.

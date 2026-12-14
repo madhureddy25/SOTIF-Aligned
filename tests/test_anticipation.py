@@ -40,9 +40,11 @@ def test_anticipation_metrics_perfect_and_random():
 
 
 def test_condition_agreement_against_dataset_labels():
+    # cards carry their window id (<clip>_w000), the dataset labels are per clip
     meta = {f"c{i}": ("Dark" if i % 2 else "Normal", "Rain" if i % 4 == 1 else "Clear") for i in range(40)}
-    cards = [{"clip_id": f"c{i}", "scene": {"illumination": "night" if i % 2 else "day",
-                                            "weather": "rain" if i % 4 == 1 else "clear"}} for i in range(40)]
+    cards = [{"clip_id": f"c{i}_w{i % 3:03d}", "scene": {"illumination": "night" if i % 2 else "day",
+                                                          "weather": "rain" if i % 4 == 1 else "clear"}}
+             for i in range(40)]
     cards[0]["scene"]["illumination"] = "tunnel"           # not comparable: left out
     cards[2]["scene"]["illumination"] = "night"            # one disagreement
     r = condition_agreement(cards, meta, n_boot=100)
@@ -101,7 +103,7 @@ def test_condition_check_cli(tmp_path):
     for f in sorted((run / "clips").glob("*.json")):
         d = run / "evidence" / f"{f.stem}_w0"
         d.mkdir(parents=True)
-        (d / "card.json").write_text(json.dumps({"clip_id": f.stem, "scene": {"illumination": "day",
+        (d / "card.json").write_text(json.dumps({"clip_id": f"{f.stem}_w000", "scene": {"illumination": "day",
                                                                                "weather": "clear"}}))
     res = CliRunner().invoke(app, ["condition-check", "--run", str(run), "--root", str(root), "--bootstrap", "10"])
     assert res.exit_code == 0, res.output

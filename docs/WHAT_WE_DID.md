@@ -675,6 +675,68 @@ This is the part that makes the results credible — we did not paper over anyth
     warnings, 1.95 false windows / min), **mix** where review load matters more than early warning (1.45 / min,
     0.6 s later), **mixz** for short or new footage.
 
+30. **Benchmark check: on the official Nexar test set the miner beats UString, DSTA and an FCW ADAS system
+    (AP 0.73 vs 0.48-0.58); BADAS-Open stays ahead (0.86).** A Q1 reviewer would ask how the miner compares
+    with published methods, and whether reusing the 200 held-out clips inflated the numbers (docs/PAPER_PLAN.md,
+    gaps 1 and 4). `scripts/benchmark_check.ps1` scored five models on the official Nexar test set: 1,344 clips of
+    about 10 s, 672 ending 0.5 / 1.0 / 1.5 s before a collision or near-miss and 672 before a fake event. The BADAS
+    paper (Table 3) reports pooled AP / ROC AUC on the same clips. test-private (677 clips) had never been mined,
+    scored or looked at; test-public was scored once in #4 with an old model and mined again here.
+
+    Protocol, fixed before the run (RUN_ON_WINDOWS.md, "Benchmark check"). The clip score (last step, max over the
+    last 2 s, or max over the clip) and the primary model were chosen on 10 s anticipation cuts of the held-out
+    clips (`crop --before-event`) and written to `runs\benchmark_choice.json` before any test clip was scored. The
+    held-out pick: **mixc** (the mixed-length model of #29 with past-only context, `--causal`, trained in this run;
+    CV step AUC 0.839), with the last-step score for every model.
+
+    | model | held-out cuts mAP | held-out AUC | test-private mAP | test-private AUC | **all 1,344: pooled AP** | all 1,344: pooled AUC |
+    |---|---|---|---|---|---|---|
+    | rule score (no learning) | 0.768 | 0.559 | 0.559 [0.525, 0.614] | 0.572 [0.527, 0.615] | 0.536 [0.510, 0.568] | 0.564 [0.533, 0.597] |
+    | v8 (full clips) | 0.794 | 0.605 | 0.592 [0.564, 0.633] | 0.638 [0.596, 0.676] | 0.583 [0.559, 0.610] | 0.616 [0.589, 0.644] |
+    | mixz (all lengths, change only) | 0.801 | 0.575 | 0.640 [0.603, 0.694] | 0.675 [0.638, 0.718] | 0.633 [0.603, 0.666] | 0.652 [0.622, 0.680] |
+    | mix (all lengths) | 0.832 | 0.642 | 0.701 [0.663, 0.749] | 0.729 [0.692, 0.766] | 0.691 [0.659, 0.723] | 0.709 [0.682, 0.738] |
+    | **mixc** (all lengths, past only) | **0.870** | **0.708** | **0.735** [0.697, 0.777] | **0.743** [0.706, 0.778] | **0.732** [0.703, 0.763] | **0.736** [0.710, 0.763] |
+    | *published:* UString / DSTA | | | | | 0.48 / 0.53 | 0.48 / 0.54 |
+    | *published:* FCW ADAS (YOLOv11 + lane rules) | | | | | 0.58 | 0.64 |
+    | *published:* BADAS-Open (V-JEPA2 ViT-L, end to end) | | | | | 0.86 | 0.88 |
+    | *published:* BADAS 1.0 (40k proprietary clips) | | | | | 0.91 | 0.91 |
+
+    mixc on all 1,344 clips, AP per time-to-event: 0.758 (0.5 s), 0.719 (1.0 s), 0.710 (1.5 s); challenge mAP 0.729
+    [0.701, 0.759]. Held-out AP is not comparable with test AP: the held-out cuts are 75% positive (300 of 400),
+    the test set 50%, and AP rises with the share of positives. That is why the reuse rule (B3) uses AUC.
+
+    - **B1 (beats the published academic and industrial baselines: AP CI lower bound > 0.58): passes.** 0.703 >
+      0.58; mixc is above UString (0.48), DSTA (0.53) and the FCW ADAS system (0.58) by 0.15-0.25 AP, and above FCW
+      ADAS on AUC (0.736 vs 0.64).
+    - **B2 (matches BADAS-Open: AP CI upper bound >= 0.86): fails.** 0.763 < 0.86; the gap is about 0.13 AP and
+      0.15 AUC. BADAS-Open fine-tunes a ~300M-parameter video transformer end to end; mixc is a gradient-boosted
+      model on 27 features from a frozen detector, trained on one laptop GPU.
+    - **B3 (held-out reuse did not inflate the numbers: test-private AUC >= held-out AUC - 0.05): passes.** 0.743
+      vs 0.708; the never-seen split is not worse. The held-out ranking of the five models (mixc > mix > mixz > v8 >
+      rule) is also exactly the test-private ranking.
+    - **C1 (scene tags vs the annotators): not measured.** The check matched no card to a Nexar label: cards carry
+      their window's id (`<clip>_w000`), the labels are per clip, and the test had used clip ids. Fixed in the next
+      commit (window id mapped back to its clip, test uses real ids); rerun with one command, minutes.
+
+    Readings:
+    1. **The ranking flips between benchmarks, which is the paper's claim (PAPER_PLAN.md, section 2).** v8 has the
+       best step AUC on full held-out clips (0.960, #29) but is second-worst here (AP 0.583, the FCW ADAS level).
+       Training on mixed lengths adds +0.11 AP (mix), and past-only context another +0.04 (mixc). A model chosen on
+       the long-clip benchmark would have been the wrong choice for the short-clip one.
+    2. **Past-only context wins on anticipation clips.** At the last step of a clip that ends before the event,
+       the offline model's +2 s / +4 s offsets have no video after them, and in training the event band almost
+       never sits at a clip's last step; the past-only model does not use those offsets. This is the likely
+       reason, not a tested one.
+    3. **The rule score alone (0.536) sits between DSTA and FCW ADAS.** The learned scorer adds 0.05 (v8) to 0.20
+       (mixc) AP on top of the same detector and tracker.
+    4. **Anticipation is harder further out:** 0.758 AP at 0.5 s before the event, 0.710 at 1.5 s.
+
+    Limits: the published numbers are quoted, not re-run (BADAS-Open's public weights were trained on all 1,500
+    training clips, including our held-out ones); their exact scoring code was not available to us, so small
+    protocol differences cannot be ruled out, but clips, class balance (672 / 672) and measures are the same. One
+    training seed; the CIs cover clip sampling, not training variance. The miner was built for long recordings,
+    not for anticipation; this benchmark measures it on the harder task.
+
 Each fix is a separate commit with the evidence in its message.
 
 ---
@@ -696,6 +758,8 @@ Each fix is a separate commit with the evidence in its message.
   hard-brake/normal split and the cause tags are still single-rater; the page is packed for a second person (#24).
 - **Expert check of the SOTIF tags:** the blind 50-event page is built (#24); no expert answers yet. Rule set in
   advance: a tag type is supported if agreement >= 70% and kappa >= 0.4.
+- **Comparison with published methods:** done on the official Nexar test set (#30): AP 0.73 vs 0.48-0.58 for
+  UString, DSTA and FCW ADAS; 0.13 below BADAS-Open. Not re-run: the published models themselves.
 - **Second dataset:** on CCD (5 s clips) v8 drops to step AUC 0.59; models trained on cuts reach 0.73-0.75
   (0.83-0.86 on crashes involving the camera car) while matching v8 on Nexar (#28, #29). One model trained on all
   lengths removes v8's dip on 10-20 s cuts, but no single model is best on both Nexar and CCD: absolute levels
