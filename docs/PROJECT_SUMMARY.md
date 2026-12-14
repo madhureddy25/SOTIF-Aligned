@@ -29,7 +29,7 @@ models (RF-DETR, Apache-2.0; local vision-language models).
 | 1. Mining | RF-DETR detector and a camera-motion-compensated tracker. Per-0.5 s features: change against the clip's own previous 10 s, interaction cues (lead road user, closing road users, nearby VRUs, ego braking) and absolute levels. A gradient-boosted scorer (XGBoost) slices 4-8 s candidate windows. | Validated on held-out clips |
 | 2. Evidence | Keyframe compression, zoomed and contrast-enhanced crops, a telemetry header | Built |
 | 3. Diagnosis | 4-step agent with a local VLM, deterministic root-cause attribution and a hallucination critic | Run on all 650 near-miss clips |
-| 4. Taxonomy | Clusters events into ranked failure modes tagged SOTIF Area 2 (recurring) or Area 3 (novel) | Run at full scale |
+| 4. Taxonomy | Clusters events into ranked failure modes along ISO 21448's triggering-condition axes (environment, other road users, ego behaviour), marked recurring or singleton in the corpus | Run at full scale |
 | 5. Remediation | Detector fine-tuning on corner-case labels (CODA) with replay frames, plus paired before/after tests | Measured (#17-#19) |
 
 Engineering:
@@ -172,20 +172,25 @@ These results are reported because they limit the claims above and show where th
 
 ## 6. Limitations
 
-- **One main dataset.** The second dataset (CCD) differs in clip length, source and camera. The miner
-  generalises to it only partly (step AUC about 0.73 at best).
+- **One main dataset.** The second dataset (CCD) differs in clip length, source and camera. Zero-shot (trained
+  on Nexar only) the miner reaches step AUC 0.73-0.75. This is not comparable with published CCD results (AP
+  near 0.99), which are trained and tested within CCD; see PAPER_PLAN.md, section 5.
 - **False alarms.** About 2 false windows per minute of normal driving remain, and they are genuine (#20).
   No fix through features, training or zero-shot VLMs worked.
 - **Human checks are partly single-rater.** The close-call verdicts are confirmed against Nexar's annotators.
   The hard-brake split and the cause tags rest on one reviewer. The expert check of the SOTIF tags is built
   but has no answers yet.
-- **SOTIF mapping.** Area 2 / Area 3 means "recurs in this corpus" or "does not", not "known to the
-  standard". Root causes are not independently validated; that would need human labels or simulator
-  counterfactuals.
+- **SOTIF mapping.** Earlier entries say "Area 2 / Area 3"; the accurate words are "recurring / singleton in
+  this corpus", because ISO 21448's areas are about what the developer knows, which a corpus count cannot
+  establish. Scene-condition tags are checked against Nexar's annotators (`condition-check`); conflict types and
+  root causes are not validated until the expert's answers arrive.
 - **Scope.** This is an offline triage and analysis tool, not an on-vehicle system. The full-clip model is weak
   on 10-20 s cuts (step AUC 0.55-0.61); training on cuts removes this (#29), but its mechanism is not identified.
 
 ## 7. Open work, in order of expected value
+
+The gaps a journal reviewer would raise, and the plan for each, are in [PAPER_PLAN.md](PAPER_PLAN.md). The next
+run is `benchmark_check.ps1`: the official Nexar test set against published methods, with test-private untouched.
 
 1. **Model choice is settled for now (#29).** v8 for Nexar-like long clips (earliest warnings), the mixed-length
    model `mix` where review load matters more than early warning, `mixz` for short or new footage. One model

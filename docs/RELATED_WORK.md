@@ -162,13 +162,33 @@ consumer-GPU pipeline joining all stages with strict evaluation, is still open i
 5. **Negative results reported as results:** the local VLM is not a valid judge; fine-tuning's Nexar gain is half
    model size; lane cues are unnecessary; 12 of 13 candidate cues are noise.
 
+## Published numbers we compare against
+
+On the official Nexar test set (1,344 clips: test-public + test-private, each ~10 s, ending 0.5 / 1.0 / 1.5 s
+before the event), the BADAS paper [6] (Table 3) reports pooled AP / ROC AUC:
+
+| Method | AP | AUC | Training data |
+|---|---|---|---|
+| UString | 0.48 | 0.48 | Nexar 1,500 public clips |
+| DSTA | 0.53 | 0.54 | Nexar 1,500 public clips |
+| FCW ADAS (YOLOv11 + lane rules) | 0.58 | 0.64 | rule-based |
+| BADAS-Open (V-JEPA2 ViT-L, end to end) | 0.86 | 0.88 | Nexar 1,500 public clips |
+| BADAS 1.0 | 0.91 | 0.91 | 40k proprietary clips |
+
+Same table, ego-centric subsets of other benchmarks: DSTA and UString reach AUC 0.54-0.61 on DAD, DADA and DoTA,
+and AP 0.06 on DAD. Published Car Crash Dataset results (AP near 0.99) are trained and tested within CCD; our CCD
+numbers are zero-shot transfer and are not comparable (PAPER_PLAN.md, section 5). `scripts/benchmark_check.ps1`
+scores our models on the same 1,344 clips with the same measures.
+
 ## What is not new (say so to a reviewer)
 
 - Each component exists: detectors and trackers, TTC-style cues, VLM explanations, clustering, retraining loops,
   autoresearch.
 - Industry runs fleet-scale data engines on the same idea, unpublished and at far larger scale.
-- The scale here is small: one dataset for mining (Nexar, 1,500 + 1,300 clips), one for remediation (CODA), and
-  one human reviewer.
+- The scale here is small: one dataset for mining (Nexar, 1,500 clips), one zero-shot transfer set (CCD), one for
+  remediation (CODA), and one human reviewer.
+- "SOTIF-tagged" means the taxonomy follows ISO 21448's triggering-condition axes; it is not a classification
+  under the standard, and only the scene-condition tags are checked against independent labels so far.
 
 **Safe claim:**
 > To our knowledge, the first open, single-GPU pipeline that goes from raw dashcam video to SOTIF-tagged failure

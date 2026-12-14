@@ -408,6 +408,35 @@ Rules, set before the run:
 - a model passing M1 and M2 becomes the single default (highest CCD AUC among those that pass); otherwise the
   v8 / s5z split stays.
 
+## Benchmark check: the official Nexar test set and published methods (journal #30)
+
+Scores the rule score, v8, mix, mixz and a new past-only `mixc` on the official Nexar test set (1,344 clips) with
+the challenge's measures, next to the published results (UString, DSTA, FCW ADAS, BADAS-Open). It also checks the
+diagnosis cards' light / weather tags against Nexar's annotators. Model and clip-score choices are made on 10 s
+anticipation cuts of the held-out clips and saved to `runs\benchmark_choice.json` before any test clip is scored.
+test-private has never been used.
+
+First download the two test splits from the same Hugging Face dataset as the training clips, next to `train`:
+`D:\data\nexar\test-public\{positive,negative}\` and `D:\data\nexar\test-private\{positive,negative}\`
+(videos + `metadata.csv`). Then (about 4-6 h, resumable):
+
+```powershell
+cd D:\work\sotif-miner
+conda activate sotif
+git -C D:\work\SOTIF-Aligned pull
+Set-ExecutionPolicy -Scope Process Bypass
+& D:\work\SOTIF-Aligned\scripts\benchmark_check.ps1
+```
+
+Rules, set before the run (the reasons are in docs/PAPER_PLAN.md):
+- B1 (beats the published academic and industrial baselines): primary model, all 1,344 clips, pooled AP 95% CI
+  lower bound > 0.58;
+- B2 (matches BADAS-Open): pooled AP CI upper bound >= 0.86; otherwise the gap is reported with the resource
+  difference;
+- B3 (held-out reuse did not inflate results): primary model's test-private pooled AUC >= its held-out pooled
+  AUC - 0.05;
+- C1 (scene tags agree with independent labels): light kappa >= 0.6; weather reported only.
+
 ## autoresearch: the Karpathy loop on Stage 1 (unattended)
 An agent edits one file (`src/sotif_miner/mining/experimental.py`), runs one fixed experiment, and keeps or reverts
 the change with git, round after round. The referee `sotif-miner autoresearch-eval` measures (5-fold CV AUC over 3

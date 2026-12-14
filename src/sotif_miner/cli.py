@@ -675,7 +675,10 @@ def crop_cmd(perception: Path = typer.Option(..., help="Run folder with percepti
              exclude: list[Path] = typer.Option([], help="Run folder(s) whose clips must not be used (held-out guard)"),
              config: Path | None = typer.Option(None, help="Override YAML"),
              seed: int = typer.Option(0, help="Seed for where each cut falls"),
-             workers: int = typer.Option(0, help="Parallel processes (0 = all CPU cores, 1 = sequential)")):
+             workers: int = typer.Option(0, help="Parallel processes (0 = all CPU cores, 1 = sequential)"),
+             before_event: float | None = typer.Option(None, help="Anticipation cut, as in the Nexar test set: end this "
+                                                       "many seconds (TTE) before the event; negatives end TTE before a "
+                                                       "fake event near mid-clip. The event is not in the cut.")):
     """Cut cached clips to a shorter length and re-score them: measures how much context the miner needs."""
     from .datasets.nexar import load_nexar
 
@@ -696,10 +699,13 @@ def crop_cmd(perception: Path = typer.Option(..., help="Run folder with percepti
             unlabelled += 1
             continue
         jobs.append((str(g), str(out), cfg, length, alert, seed, c.positive, c.event_in_clip_s(),
-                     c.alert_in_clip_s() if alert else None))
+                     c.alert_in_clip_s() if alert else None, before_event))
     if not jobs:
         raise typer.BadParameter(f"no labelled clips under {perception / 'perception'}")
+    if before_event is not None and not length:
+        raise typer.BadParameter("--before-event needs a cut --length (the Nexar test clips are ~10 s)")
     typer.echo(f"{len(jobs)} clips to cut to {length or 'full'} s"
+               f"{f', ending {before_event:g} s before the event' if before_event is not None else ''}"
                f"{f'; {skipped} excluded (in an --exclude run)' if skipped else ''}"
                f"{f'; {unlabelled} without a Nexar train label skipped' if unlabelled else ''}")
     if workers == 1:
@@ -734,7 +740,8 @@ def _crop_clip(args) -> int:
     from .mining.runner import load_log
     from .mining.scorer import compute_features, rescore
 
-    g, out, cfg, length, alert, seed, positive, event, al = args
+    g, out, cfg, length, alert, seed, positive, event, al, *rest = args
+    tte = rest[0] if rest else None
     g, out = Path(g), Path(out)
     clip_id = g.name[: -len(".json.gz")]
     log = load_log(g)
@@ -742,7 +749,16 @@ def _crop_clip(args) -> int:
         return 0
     dur = log.frames[-1].t + 1 / log.fps
     rng = np.random.default_rng(zlib.crc32(clip_id.encode()) ^ seed)
-    t0, t1 = choose_window(dur, length, event if positive else None, rng)
+    fake = None
+    if tte is not None and positive and event is None:
+        return 0  # a positive without an event time cannot be cut before its event
+    if tte is not None:  # anticipation cut: ends TTE before the (fake) event, the event itself is not in the cut
+        fake = None if positive else float(np.clip(rng.normal(dur / 2, dur / 10), min(length, dur) + tte, dur))
+        t1 = float(np.clip((event if positive else fake) - tte, 0.5, dur))
+        step = cfg["mining"]["step_s"]  # start snapped DOWN to the step grid, so the cut still ends exactly at t1
+        t0 = max(0.0, float(np.floor((t1 - length) / step + 1e-9) * step))
+    else:
+        t0, t1 = choose_window(dur, length, event if positive else None, rng)
     cut, start = crop_log(log, t0, t1, cfg["mining"]["step_s"])
     feats, impl = compute_features(cut, cfg)
     last = cut.frames[-1].frame if cut.frames else 0
@@ -754,8 +770,148 @@ def _crop_clip(args) -> int:
 
     extra = {"positive": positive, "event_s": shift(event) if positive else None,
              "alert_s": shift(al) if positive else None, "crop_t0": round(start, 4), "crop_len": length}
+    if tte is not None:
+        extra.update(tte=tte, fake_event_s=shift(fake))
     _write_clip(out / "clips", clip_id, samples, windows, cdur, cut.fps, extra, feats, impl, last)
     return len(windows)
+
+
+@app.command("anticipation-eval")
+def anticipation_eval_cmd(run: list[Path] = typer.Option(..., "--run", help="Scored run folder(s): anticipation cuts "
+                                                        "(crop --before-event) or mined Nexar test splits"),
+                          root: Path = typer.Option(..., help="Nexar dataset root (labels, time-to-accident)"),
+                          split: list[str] = typer.Option(["train"], "--split", help="Split(s) the runs' clips come "
+                                                          "from: train (for cuts), test-public, test-private"),
+                          agg: list[str] = typer.Option([], "--agg", help="Clip score: last | max_last2 | max "
+                                                        "(default: all three)"),
+                          bootstrap: int = typer.Option(1000, help="Clip-bootstrap draws for 95% CIs (0 = off)"),
+                          published: bool = typer.Option(False, help="Also print the published results on the "
+                                                         "1,344 Nexar test clips"),
+                          out_json: Path | None = typer.Option(None, help="Write all numbers to this JSON")):
+    """Nexar challenge metrics: AP per time-to-event group and their mean (mAP), plus pooled AP / ROC AUC."""
+    import numpy as np
+
+    from .datasets.nexar import load_nexar
+    from .eval.anticipation import (
+        AGGREGATIONS,
+        PUBLISHED_NEXAR_TEST,
+        anticipation_metrics,
+        assign_negative_groups,
+        clip_score,
+        tte_group,
+    )
+
+    aggs = agg or list(AGGREGATIONS)
+    meta = {}
+    for sp in split:
+        meta.update({c.clip_id: c for c in load_nexar(root, sp, require_video=False)})
+    rows = []  # (clip_id, positive, tte or None, t, s, is_cut)
+    for r in run:
+        files = sorted((r / "clips").glob("*.json"))
+        if not files:
+            raise typer.BadParameter(f"no scored clips under {r / 'clips'}")
+        for f in files:
+            rec = json.loads(f.read_text())
+            c = meta.get(rec["clip_id"])
+            if c is None:
+                continue
+            pos = bool(rec.get("positive", c.positive))
+            tte = tte_group(rec.get("tte")) if rec.get("tte") is not None else tte_group(c.time_to_accident)
+            t = np.array([x["t"] for x in rec.get("samples", [])], dtype=float)
+            sc = np.array([x["combined"] for x in rec.get("samples", [])], dtype=float)
+            rows.append((rec["clip_id"], pos, tte, t, sc, rec.get("tte") is not None))
+    if not rows:
+        raise typer.BadParameter("no clips matched the labels of the given --split")
+    groups = sorted({x[2] for x in rows if x[1] and x[2] is not None})
+    if not groups:
+        raise typer.BadParameter("no positive clip has a time-to-event")
+    # every negative counts once, in one group: its own TTE if it has one in the groups, else a fixed hash
+    neg_ids = sorted({x[0] for x in rows if not x[1]})
+    hashed = assign_negative_groups(neg_ids, groups)
+    keep, seen = [], set()
+    for cid, pos, tte, t, sc, is_cut in rows:
+        if pos:
+            if tte is not None and (cid, tte) not in seen:
+                seen.add((cid, tte))
+                keep.append((cid, pos, tte, t, sc))
+            continue
+        # a cut negative exists once per TTE folder: keep the cut of its assigned group; a test negative keeps its
+        # own (fake) TTE from the metadata when it has one
+        g = hashed[cid] if is_cut or tte not in groups else tte
+        if (cid, "neg") in seen or (is_cut and tte != g):
+            continue
+        seen.add((cid, "neg"))
+        keep.append((cid, pos, g, t, sc))
+    n_pos = sum(x[1] for x in keep)
+    typer.echo(f"{len(keep)} clips: {n_pos} positive, {len(keep) - n_pos} negative; TTE groups "
+               + ", ".join(f"{g:g} s" for g in groups))
+    out = {"runs": [str(r) for r in run], "split": split, "n_positive": n_pos, "n_negative": len(keep) - n_pos}
+    head = f"{'clip score':<11} {'mAP [95% CI]':<24} " + " ".join(f"AP{int(g * 1000):<5}" for g in groups) + \
+        f"  {'pooled AP [95% CI]':<24} {'pooled AUC [95% CI]':<24}"
+    typer.echo(head)
+
+    def fmt(m):
+        ci = m.get("ci95")
+        return f"{m['value']:.3f}" + (f" [{ci[0]:.3f}, {ci[1]:.3f}]" if ci else "")
+
+    for a in aggs:
+        items = [{"clip_id": cid, "positive": pos, "tte": g, "score": clip_score(t, sc, a)}
+                 for cid, pos, g, t, sc in keep]
+        m = anticipation_metrics(items, n_boot=bootstrap)
+        out[a] = m
+        per = " ".join(f"{m.get(f'ap_{int(g * 1000)}', {}).get('value', float('nan')):<7.3f}" for g in groups)
+        typer.echo(f"{a:<11} {fmt(m['map']):<24} {per}  {fmt(m['ap_pooled']):<24} {fmt(m['auc_pooled']):<24}")
+    if published:
+        typer.echo("\nPublished, same 1,344 Nexar test clips (BADAS paper, Table 3; pooled AP / AUC):")
+        for name, ap, auc in PUBLISHED_NEXAR_TEST:
+            typer.echo(f"  {name:<44} AP {ap:.2f}  AUC {auc:.2f}")
+    if out_json:  # NaN -> null: PowerShell's ConvertFrom-Json cannot read NaN
+        out_json.write_text(json.dumps(_nan_to_none(out), indent=2))
+
+
+def _nan_to_none(x):
+    if isinstance(x, float) and x != x:
+        return None
+    if isinstance(x, dict):
+        return {k: _nan_to_none(v) for k, v in x.items()}
+    if isinstance(x, list):
+        return [_nan_to_none(v) for v in x]
+    return x
+
+
+@app.command("condition-check")
+def condition_check_cmd(run: list[Path] = typer.Option(..., "--run", help="Run folder(s) with evidence/*/card.json"),
+                        root: Path = typer.Option(..., help="Nexar dataset root (the annotators' light / weather)"),
+                        bootstrap: int = typer.Option(1000, help="Clip-bootstrap draws for the kappa CI"),
+                        out_json: Path | None = typer.Option(None, help="Write the result to this JSON")):
+    """Scene-condition tags on diagnosis cards vs the dataset's own light / weather labels (independent check)."""
+    from .datasets.nexar import load_nexar
+    from .eval.conditions import condition_agreement
+
+    meta = {}
+    for sp in ("train", "test-public", "test-private"):
+        try:
+            meta.update({c.clip_id: (c.light, c.weather) for c in load_nexar(root, sp, require_video=False)})
+        except FileNotFoundError:
+            continue
+    cards = [json.loads(c.read_text()) for r in run for c in sorted((r / "evidence").glob("*/card.json"))]
+    if not cards:
+        raise typer.BadParameter("no evidence/*/card.json under the given --run folders")
+    res = condition_agreement(cards, meta, n_boot=bootstrap)
+    typer.echo(f"{len(cards)} cards; dataset labels seen: light {res['dataset_values']['dataset_light']}, "
+               f"weather {res['dataset_values']['dataset_weather']}")
+    for axis in ("light", "weather"):
+        a = res[axis]
+        if not a.get("n"):
+            typer.echo(f"  {axis}: no comparable labels")
+            continue
+        ci = a.get("kappa_ci95", [float("nan")] * 2)
+        typer.echo(f"  {axis}: n={a['n']} cards ({a['n_clips']} clips), agreement {a['agreement']:.3f} "
+                   f"[{a['agreement_ci95'][0]:.3f}, {a['agreement_ci95'][1]:.3f}], kappa {a['kappa']:.2f} "
+                   f"[{ci[0]:.2f}, {ci[1]:.2f}]")
+        typer.echo("    card|dataset: " + ", ".join(f"{k} {v}" for k, v in a["confusion"].items()))
+    if out_json:
+        out_json.write_text(json.dumps(_nan_to_none(res), indent=2))
 
 
 @app.command("refeature")
